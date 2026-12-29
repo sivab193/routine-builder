@@ -31,6 +31,7 @@ Native includes Today, gym logging, foods/water, local/shared groceries, tracker
 - Five native component smoke workflows render actual native components via React Native Web; native hosting/permissions remain separate tests.
 - Workspace typechecks, production web build and Android/iOS Hermes exports are checked. Production offline reload is checked separately. Native Android/iOS compilation is covered by dedicated CI workflows; inspect their run results before claiming a native build passed.
 - Generated native configuration inspected: no background location/service permissions or iOS location background mode.
+- Native Android APK and unsigned iOS simulator app/extension compilation passed. Isolated Android emulator checks exercised app launch, both picker entries, Today widget rendering/redaction and tap navigation. iOS widget hosting and physical devices remain acceptance work.
 - These do not replace physical-phone, hosted two-account, real email/push receipt or store-release tests. No paid services were provisioned.
 
 ## Remaining implementation and acceptance work

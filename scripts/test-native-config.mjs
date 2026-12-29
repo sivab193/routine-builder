@@ -1,6 +1,7 @@
 import { createRequire } from "node:module";
 import path from "node:path";
 import { readFile } from "node:fs/promises";
+import fs from "node:fs";
 import { spawnSync } from "node:child_process";
 import assert from "node:assert/strict";
 const app = path.resolve("apps/mobile"),
@@ -19,6 +20,68 @@ if (result.status !== 0)
 const config = JSON.parse(result.stdout),
   mods = config._internal.modResults,
   manifest = mods.android.manifest.manifest;
+const metroConfig = require(path.join(app, "metro.config.js"));
+const resolver = require(
+  require.resolve("metro-resolver", {
+    paths: [path.dirname(require.resolve("expo/metro-config"))],
+  }),
+);
+const resolutionContext = {
+  allowHaste: false,
+  assetExts: new Set(metroConfig.resolver.assetExts),
+  customResolverOptions: {},
+  disableHierarchicalLookup: false,
+  doesFileExist: (p) => fs.existsSync(p),
+  dev: true,
+  extraNodeModules: {},
+  getPackage: () => null,
+  getPackageForModule: () => null,
+  fileSystemLookup: (p) => {
+    try {
+      const stat = fs.statSync(p);
+      return {
+        exists: true,
+        type: stat.isDirectory() ? "d" : "f",
+        realPath: fs.realpathSync(p),
+      };
+    } catch {
+      return { exists: false };
+    }
+  },
+  mainFields: ["react-native", "browser", "main"],
+  originModulePath: path.join(app, "src/widgets-panel.tsx"),
+  nodeModulesPaths: [],
+  preferNativePlatform: true,
+  resolveAsset: () => null,
+  redirectModulePath: (p) => p,
+  resolveHasteModule: () => null,
+  resolveHastePackage: () => null,
+  sourceExts: metroConfig.resolver.sourceExts,
+  unstable_conditionNames: [],
+  unstable_conditionsByPlatform: {},
+  unstable_enablePackageExports: false,
+  unstable_incrementalResolution: false,
+  unstable_logWarning: () => {},
+};
+for (const platform of ["android", "ios", "web"]) {
+  const resolved = resolver.resolve(
+    resolutionContext,
+    "./widgets/bridge",
+    platform,
+  );
+  assert.equal(resolved.type, "sourceFile");
+  assert(
+    resolved.filePath.endsWith(
+      platform === "web" ? "bridge.tsx" : `bridge.${platform}.tsx`,
+    ),
+    "Metro must resolve the " +
+      platform +
+      " widget adapter instead of the web fallback.",
+  );
+}
+console.log(
+  "PASS Metro resolves Android/iOS widget adapters and the web fallback correctly.",
+);
 assert(!JSON.stringify(manifest).includes("ACCESS_BACKGROUND_LOCATION"));
 assert(!JSON.stringify(manifest).includes("FOREGROUND_SERVICE_LOCATION"));
 assert(!(mods.ios.infoPlist.UIBackgroundModes ?? []).includes("location"));
@@ -36,7 +99,13 @@ for (const name of ["RoutineToday", "RoutineCountdown"])
 const android = config.plugins.find(
   (p) => Array.isArray(p) && p[0] === "react-native-android-widget",
 )[1];
-assert(android.widgets.every((w) => w.widgetCategory.split('|').includes('home_screen')&&w.widgetCategory.split('|').includes('not_keyguard')));
+assert(
+  android.widgets.every(
+    (w) =>
+      w.widgetCategory.split("|").includes("home_screen") &&
+      w.widgetCategory.split("|").includes("not_keyguard"),
+  ),
+);
 const ios = config.plugins.find(
   (p) => Array.isArray(p) && p[0] === "expo-widgets",
 )[1];

@@ -21,6 +21,14 @@ const config = JSON.parse(result.stdout),
   mods = config._internal.modResults,
   manifest = mods.android.manifest.manifest;
 const metroConfig = require(path.join(app, "metro.config.js"));
+const patterns = Array.isArray(metroConfig.resolver.blockList)
+  ? metroConfig.resolver.blockList
+  : [metroConfig.resolver.blockList];
+assert.equal(
+  new Set(patterns.filter(Boolean).map((pattern) => pattern.flags)).size,
+  1,
+  "Metro ignore patterns must have matching flags so its file map can combine them.",
+);
 const resolver = require(
   require.resolve("metro-resolver", {
     paths: [path.dirname(require.resolve("expo/metro-config"))],

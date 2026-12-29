@@ -16,9 +16,17 @@ const generated = [
 ];
 config.resolver.blockList = [
   ...(Array.isArray(prior) ? prior : prior ? [prior] : []),
-  ...generated.map((directory) => new RegExp(
-    "^" + directory.split(path.sep).map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("[/\\\\]") + "(?:[/\\\\]|$)",
-    process.platform === "win32" ? "i" : undefined,
-  )),
+  ...generated.map(
+    (directory) =>
+      new RegExp(
+        "^" +
+          directory
+            .split(path.sep)
+            .map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
+            .join("[/\\\\]") +
+          "(?:[/\\\\]|$)",
+        (Array.isArray(prior) ? prior[0] : prior)?.flags ?? "",
+      ),
+  ),
 ];
 module.exports = config;

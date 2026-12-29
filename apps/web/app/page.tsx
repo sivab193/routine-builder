@@ -1,5 +1,23 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import GymPlanner from "./gym-planner";
+import MealPlanner from "./meal-planner";
+import FoodSearch from "./food-search";
+import Pantry from "./pantry";
+import RecordSyncPanel from "./record-sync";
+import SharedGroceries from "./shared-groceries";
+import ReminderSettings from "./reminder-settings";
+import Challenges from "./challenges";
+import PublicSharing from "./public-sharing";
+import TrackerHistory from "./tracker-history";
+import CheckinSharing from "./checkin-sharing";
+import {
+  WardrobePlanner,
+  FinancePlanner,
+  TravelPlanner,
+  ReviewDetails,
+  RoutinePreferences,
+} from "./life-planners";
 import {
   Activity,
   ArrowDownLeft,
@@ -44,6 +62,12 @@ import {
   uid,
   dayKey,
   generateDay,
+  generatedTasks,
+  logWear,
+  starterTemplates,
+  workoutFromTemplate,
+  weeklyStreak,
+  weekProgress,
   progress,
   streak,
   reconcileDay,
@@ -59,6 +83,7 @@ import {
   zonedDateTime,
   convertWorkoutUnits,
   importZeroHour,
+  workspaceCSV,
   currencyTotals,
   exercises,
   modules,
@@ -73,7 +98,7 @@ import TrackerBuilder from "./tracker-builder";
 import CloudCircles from "./cloud-circles";
 import CloudBackup from "./cloud-backup";
 import { parseWorkspace, type Tracker } from "@routine/core";
-import { createBackend } from "@routine/api-client";
+import { createBackend, pauseDeviceSync } from "@routine/api-client";
 
 type AppState = State & { trackers: Tracker[]; milestones: number[] };
 const names: Record<Module, string> = {
@@ -374,6 +399,39 @@ export default function Page() {
   }, [ready]);
   const today = dayKey(now, state.profile.timezone, state.profile.boundary);
   useEffect(() => {
+    const requested = new URLSearchParams(window.location.search).get("screen");
+    if (
+      requested &&
+      [
+        "today",
+        "gym",
+        "meals",
+        "groceries",
+        "wardrobe",
+        "events",
+        "finance",
+        "travel",
+        "circles",
+        "trackers",
+        "routines",
+        "review",
+        "settings",
+      ].includes(requested)
+    )
+      setTab(requested);
+  }, []);
+  useEffect(() => {
+    if (!ready || !state.planning.followDeviceTimezone) return;
+    const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    if (zone && zone !== state.profile.timezone)
+      setState((s) => ({ ...s, profile: { ...s.profile, timezone: zone } }));
+  }, [
+    ready,
+    now.getMinutes(),
+    state.planning.followDeviceTimezone,
+    state.profile.timezone,
+  ]);
+  useEffect(() => {
     if (!ready) return;
     setState((s) => {
       if (s.days[today]) return s;
@@ -439,13 +497,19 @@ export default function Page() {
     }
     update((s) => ({
       ...s,
-      activeWorkout: {
-        id: uid(),
-        name,
-        date: today,
-        startedAt: new Date().toISOString(),
-        exercises: [],
-      },
+      activeWorkout: starterTemplates.some((t) => t.name === name)
+        ? workoutFromTemplate(
+            starterTemplates.find((t) => t.name === name)!,
+            today,
+            s.workouts,
+          )
+        : {
+            id: uid(),
+            name,
+            date: today,
+            startedAt: new Date().toISOString(),
+            exercises: [],
+          },
     }));
     setTab("gym");
     notify("Session started. Make it yours.");
@@ -535,7 +599,7 @@ export default function Page() {
     );
   return (
     <div className="app">
-      <aside className="sidebar">
+      <aside className="sidebar" inert={!!modal}>
         <a className="brand" href="/" aria-label="Routine Builder home">
           <span className="brand-mark">
             <Leaf size={23} />
@@ -594,7 +658,7 @@ export default function Page() {
           </button>
         </div>
       </aside>
-      <main>
+      <main inert={!!modal}>
         <header className="topbar">
           <div className="breadcrumb">
             My space <span>/</span>{" "}
@@ -1255,6 +1319,7 @@ export default function Page() {
                         </button>
                       </div>
                       <h2>{t.name}</h2>
+                      <TrackerHistory tracker={t} today={today} />
                       <p>
                         {t.fields
                           .map((f) => f.name + (f.unit ? ` (${f.unit})` : ""))
@@ -1329,7 +1394,7 @@ export default function Page() {
                     <button
                       className="text-button"
                       onClick={() => {
-                        setTimer(90);
+                        setTimer(state.planning.restSeconds);
                         setRunning(true);
                       }}
                     >
@@ -1426,7 +1491,9 @@ export default function Page() {
                                 return s;
                               });
                               if (!set.done) {
-                                setTimer(90);
+                                setTimer(
+                                  e.restSeconds ?? state.planning.restSeconds,
+                                );
                                 setRunning(true);
                               }
                             }}
@@ -1786,13 +1853,7 @@ export default function Page() {
               {!!state.outfits[today]?.length && (
                 <Button
                   onClick={() => {
-                    update((s) => {
-                      for (const id of s.outfits[today] ?? []) {
-                        const g = s.wardrobe.find((x) => x.id === id);
-                        if (g) g.wears++;
-                      }
-                      return s;
-                    });
+                    update((s) => logWear(s, today));
                     notify("Outfit worn. Looking like you.");
                   }}
                 >
@@ -2377,12 +2438,17 @@ export default function Page() {
                 <CloudBackup
                   backend={backend.current}
                   state={state}
-                  onRestore={restore}
+                  onRestore={(data) => {
+                    void pauseDeviceSync()
+                      .then(() => restore(data))
+                      .catch((e) => notify(e.message));
+                  }}
                   notify={notify}
                 />
                 <p>
                   Logs are saved on this device. Cloud backups are explicit and
-                  manual; no data is uploaded automatically.
+                  manual. Automatic private sync uploads only after you enable
+                  it.
                 </p>
                 <div className="button-row">
                   <label className="button secondary">
@@ -2425,6 +2491,23 @@ export default function Page() {
                     <Download size={16} />
                     Export all data
                   </Button>
+                  <Button
+                    secondary
+                    onClick={() => {
+                      const url = URL.createObjectURL(
+                          new Blob([workspaceCSV(state)], {
+                            type: "text/csv;charset=utf-8",
+                          }),
+                        ),
+                        a = document.createElement("a");
+                      a.href = url;
+                      a.download = "routine-builder-" + today + ".csv";
+                      a.click();
+                      URL.revokeObjectURL(url);
+                    }}
+                  >
+                    Export CSV
+                  </Button>
                   <label className="button secondary">
                     Import backup
                     <input
@@ -2451,6 +2534,7 @@ export default function Page() {
                               "Replace this device’s data with this backup?",
                             )
                           ) {
+                            await pauseDeviceSync();
                             restore({ ...fresh(), ...data });
                             notify("Backup restored.");
                           }
@@ -2464,12 +2548,13 @@ export default function Page() {
                   </label>
                   <Button
                     secondary
-                    onClick={() => {
+                    onClick={async () => {
                       if (
                         confirm(
                           "Delete all data on this device? Export a backup first.",
                         )
                       ) {
+                        await pauseDeviceSync();
                         restore(fresh());
                         notify("Local workspace cleared.");
                       }
@@ -2490,6 +2575,68 @@ export default function Page() {
                 </p>
               </section>
             </>
+          )}
+          {tab === "gym" && (
+            <GymPlanner state={state} update={update} today={today} />
+          )}
+          {tab === "meals" && (
+            <MealPlanner state={state} update={update} today={today} />
+          )}
+          {tab === "meals" && <FoodSearch update={update} today={today} />}
+          {tab === "groceries" && (
+            <Pantry state={state} update={update} today={today} />
+          )}
+          {tab === "wardrobe" && (
+            <WardrobePlanner state={state} update={update} today={today} />
+          )}
+          {tab === "finance" && (
+            <FinancePlanner state={state} update={update} today={today} />
+          )}
+          {tab === "travel" && (
+            <TravelPlanner state={state} update={update} today={today} />
+          )}
+          {tab === "review" && <ReviewDetails state={state} today={today} />}
+          {tab === "circles" && (
+            <Challenges backend={backend.current} state={state} today={today} />
+          )}
+          {(tab === "settings" || tab === "routines") && (
+            <RoutinePreferences state={state} update={update} />
+          )}
+          {tab === "settings" && (
+            <PublicSharing backend={backend.current} state={state} />
+          )}
+          {tab === "today" && state.planning.streakMode === "weekly" && (
+            <section className="card padded">
+              <h3>Your weekly rhythm</h3>
+              <p>
+                {
+                  weekProgress(state.days, today, state.planning.weeklyGoal)
+                    .completed
+                }{" "}
+                / {state.planning.weeklyGoal} complete days this week ·{" "}
+                {weeklyStreak(state.days, today, state.planning.weeklyGoal)}{" "}
+                week streak
+              </p>
+            </section>
+          )}
+          <div hidden={tab !== "settings"}>
+            <RecordSyncPanel
+              backend={backend.current}
+              state={state}
+              onRestore={restore}
+            />
+          </div>
+          <div hidden={tab !== "groceries"}>
+            <SharedGroceries backend={backend.current} state={state} />
+          </div>
+          <ReminderSettings
+            backend={backend.current}
+            state={state}
+            update={update}
+            visible={tab === "settings"}
+          />
+          {(tab === "circles" || tab === "travel") && (
+            <CheckinSharing backend={backend.current} state={state} />
           )}
           <footer>
             <Leaf size={13} />
@@ -3372,8 +3519,8 @@ export default function Page() {
               <>
                 <p>
                   Local workspace works without an account. Sign-in needs your
-                  Supabase project configuration. Cloud sync is still under
-                  development.
+                  account connection. Private record sync can be enabled in
+                  Settings.
                 </p>
                 {sessionEmail ? (
                   <>
@@ -3386,6 +3533,43 @@ export default function Page() {
                       }}
                     >
                       Sign out
+                    </Button>
+                    <Button
+                      secondary
+                      onClick={async () => {
+                        if (
+                          prompt(
+                            "This deletes your hosted account and all cloud records. Export a backup first. Type DELETE to continue:",
+                          ) !== "DELETE"
+                        )
+                          return;
+                        const session =
+                          await backend.current?.auth.getSession();
+                        const token = session?.data.session?.access_token;
+                        if (!token) {
+                          notify("Sign in again first.");
+                          return;
+                        }
+                        const result = await fetch("/api/account", {
+                          method: "DELETE",
+                          headers: {
+                            Authorization: `Bearer ${token}`,
+                            "Content-Type": "application/json",
+                          },
+                          body: JSON.stringify({ confirmation: "DELETE" }),
+                        });
+                        const data = await result.json();
+                        if (!result.ok) {
+                          notify(data.error);
+                          return;
+                        }
+                        await backend.current?.auth.signOut();
+                        close(
+                          "Hosted account deleted. Local data remains available for export or deletion in Settings.",
+                        );
+                      }}
+                    >
+                      Delete hosted account
                     </Button>
                   </>
                 ) : (
@@ -3410,6 +3594,31 @@ export default function Page() {
                   >
                     <Field name="email" type="email" label="Email" />
                   </Form>
+                )}
+                {!sessionEmail && (
+                  <div className="button-row">
+                    {(["google", "apple"] as const).map((provider) => (
+                      <Button
+                        key={provider}
+                        secondary
+                        onClick={async () => {
+                          if (!backend.current) {
+                            notify("Connect your account backend first.");
+                            return;
+                          }
+                          const result =
+                            await backend.current.auth.signInWithOAuth({
+                              provider,
+                              options: { redirectTo: location.origin },
+                            });
+                          if (result.error) notify(result.error.message);
+                        }}
+                      >
+                        Continue with{" "}
+                        {provider === "google" ? "Google" : "Apple"}
+                      </Button>
+                    ))}
+                  </div>
                 )}
               </>
             )}

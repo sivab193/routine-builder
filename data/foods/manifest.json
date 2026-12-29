@@ -1,0 +1,22 @@
+{
+  "fetchedAt": "2026-12-29T01:46:28.355Z",
+  "source": "https://fdc.nal.usda.gov/",
+  "licence": "CC0-1.0",
+  "records": 8157,
+  "sha256": "d0f77eb828d24ec344492847bec91a3991f8ae44cd1b3f08c895ba7730ecd5cc",
+  "sources": [
+    {
+      "dataset": "Foundation Foods",
+      "url": "https://fdc.nal.usda.gov/fdc-datasets/FoodData_Central_foundation_food_json_2026-10-29.zip",
+      "sourceSha256": "990e7731dcec30cecbbb212896a0fe4333f38c65ce7f525e2b679f0dc27658a1",
+      "sourceRecords": 424
+    },
+    {
+      "dataset": "SR Legacy",
+      "url": "https://fdc.nal.usda.gov/fdc-datasets/FoodData_Central_sr_legacy_food_json_2018-04.zip",
+      "sourceSha256": "70d4235ae3a2bdf48a7b9eaa1286a83fa67b6f3270436c9ce8b008213f500129",
+      "sourceRecords": 7793
+    }
+  ],
+  "note": "Nutrients per 100 g. Records missing energy or a macronutrient are excluded. Original USDA portion gram weights retained."
+}

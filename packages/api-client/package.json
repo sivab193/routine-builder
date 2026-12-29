@@ -1,1 +1,14 @@
-{"name":"@routine/api-client","private":true,"version":"0.1.0","exports":"./src/index.ts","scripts":{"typecheck":"tsc --noEmit"},"dependencies":{"@supabase/supabase-js":"^2.89.0","@routine/core":"workspace:*"}}
+{
+  "name": "@routine/api-client",
+  "private": true,
+  "version": "0.1.0",
+  "exports": "./src/index.ts",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "tsx --test src/*.test.ts"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.89.0",
+    "@routine/core": "workspace:*"
+  }
+}

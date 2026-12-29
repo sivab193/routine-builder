@@ -1,5 +1,11 @@
 import catalogue from "../../../data/exercises/exercises.json";
 import { trackerBlockComplete } from "./trackers";
+import { emptyPlanning, generatedTasks, type Planning } from "./planning";
+export * from "./planning";
+export * from "./sync";
+export * from "./reminders";
+export * from "./foods";
+export * from "./export";
 export { importZeroHour } from "./zerohour";
 import { zonedDateTime, localWall } from "./time";
 export { zonedDateTime, localWall, quietHours } from "./time";
@@ -68,6 +74,8 @@ export interface SetEntry {
   rpe?: number;
 }
 export interface WorkoutExercise {
+  superset?: string;
+  restSeconds?: number;
   id: string;
   name: string;
   muscle: string;
@@ -75,6 +83,7 @@ export interface WorkoutExercise {
   note?: string;
 }
 export interface Workout {
+  templateId?: string;
   id: string;
   name: string;
   date: string;
@@ -83,6 +92,7 @@ export interface Workout {
   exercises: WorkoutExercise[];
 }
 export interface Meal {
+  photo?: string;
   id: string;
   date: string;
   name: string;
@@ -106,6 +116,11 @@ export interface GroceryList {
   completedAt?: string;
 }
 export interface Garment {
+  photo?: string;
+  season?: string;
+  lastWorn?: string;
+  cleanedAt?: string;
+  laundryAfter?: number;
   id: string;
   name: string;
   category: string;
@@ -204,6 +219,7 @@ export interface Profile {
   quietEnd: string;
 }
 export interface State {
+  planning: Planning;
   trackers: Tracker[];
   milestones: number[];
   freezeAwards?: string[];
@@ -231,7 +247,11 @@ export interface State {
   repairs: string[];
   restDays: number[];
 }
-export const uid = () => globalThis.crypto.randomUUID();
+let idFactory: () => string = () => globalThis.crypto.randomUUID();
+export function configureIdFactory(factory: () => string) {
+  idFactory = factory;
+}
+export const uid = () => idFactory();
 export function dayKey(now: Date, timezone: string, boundary = 4) {
   const parts = new Intl.DateTimeFormat("en-CA", {
     timeZone: timezone,
@@ -310,7 +330,7 @@ export function settleMissedDays(state: State, today: string): State {
       d.blocks = d.blocks.map((b) =>
         b.status === "pending" ? { ...b, status: "missed" } : b,
       );
-      if (next.freezeBank > 0) {
+      if (next.freezeBank > 0 && next.planning.streakMode === "daily") {
         d.frozen = true;
         next.freezeBank--;
       }
@@ -448,6 +468,16 @@ export function convertWorkoutUnits<T extends State>(
   });
   return {
     ...state,
+    planning: {
+      ...state.planning,
+      templates: state.planning.templates.map((t) => ({
+        ...t,
+        exercises: t.exercises.map((e) => ({
+          ...e,
+          weight: Math.round(e.weight * factor * 1000) / 1000,
+        })),
+      })),
+    },
     profile: { ...state.profile, units },
     workouts: state.workouts.map(convert),
     activeWorkout: state.activeWorkout
@@ -484,14 +514,25 @@ export function reconcileDay(state: State, date: string): State {
       ...state.days,
       [date]: {
         ...day,
-        blocks: day.blocks.map((b) => {
+        blocks: [
+          ...day.blocks,
+          ...generatedTasks(state, date)
+            .filter(
+              (t) =>
+                state.profile.enabled.includes(t.module) &&
+                !day.blocks.some((b) => b.id === t.id),
+            )
+            .map((t) => ({ ...t, status: "pending" as const })),
+        ].map((b) => {
           let done = false;
           if (b.module === "gym")
             done = state.workouts.some(
               (w) =>
                 w.date === date &&
                 w.finishedAt &&
-                (!b.strict || w.name === b.templateId),
+                (!b.strict ||
+                  w.templateId === b.templateId ||
+                  w.name === b.templateId),
             );
           if (b.module === "meals")
             done = b.title.toLowerCase().includes("protein")
@@ -503,6 +544,10 @@ export function reconcileDay(state: State, date: string): State {
           if (b.module === "wardrobe") done = !!state.outfits[date]?.length;
           if (b.trackerId)
             done = trackerBlockComplete(b, state.trackers ?? [], date);
+          if (b.id.startsWith("due:"))
+            done = !!state.planning.recurring.find(
+              (r) => r.id === b.id.slice(4) && r.nextDate > date,
+            );
           return done ? { ...b, status: "done" } : b;
         }),
       },
@@ -529,6 +574,7 @@ export function awardCompletion<T extends State>(state: T, today: string): T {
 }
 export function initialState(): State {
   return {
+    planning: emptyPlanning(),
     trackers: [],
     milestones: [],
     freezeAwards: [],

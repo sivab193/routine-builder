@@ -1,5 +1,6 @@
 "use client";
 import { useState, useEffect } from "react";
+import ActivityDiscussion from "./activity-discussion";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { modules, type Grant, type Module, type Workout } from "@routine/core";
 import {
@@ -42,6 +43,7 @@ export default function CloudCircles({
       { user_id: string; name: string; role: string }[]
     >([]),
     [busy, setBusy] = useState(false);
+  const [nudgeModules, setNudgeModules] = useState<Record<string, string>>({});
   async function run(fn: () => Promise<void>) {
     if (!backend) {
       notify("Configure Supabase and sign in to connect your circles.");
@@ -83,6 +85,7 @@ export default function CloudCircles({
         .from("share_grants")
         .select("*")
         .eq("circle_id", selected)
+        .is("scope_id", null)
         .is("revoked_at", null),
       backend.rpc("circle_people", { target: selected }),
     ]);
@@ -119,16 +122,7 @@ export default function CloudCircles({
   async function permission(module: Module, level: string) {
     await run(async () => {
       if (!backend) return;
-      const old = grants.find((g) => g.module === module);
-      if (level === "private") {
-        if (old) {
-          const r = await backend
-            .from("share_grants")
-            .update({ revoked_at: new Date().toISOString() })
-            .eq("id", old.id);
-          if (r.error) throw r.error;
-        }
-      } else {
+      if (level !== "private") {
         const circle = circles.find((c) => c.id === selected);
         if (
           !confirm(
@@ -136,20 +130,14 @@ export default function CloudCircles({
           )
         )
           return;
-        const r = await backend.from("share_grants").insert({
-          owner_id: user,
-          circle_id: selected,
-          module,
-          level,
-          detail: "summary",
-        });
-        if (r.error) throw r.error;
-        if (old)
-          await backend
-            .from("share_grants")
-            .update({ revoked_at: new Date().toISOString() })
-            .eq("id", old.id);
       }
+      const result = await backend.rpc("set_share_grant", {
+        target_circle: selected,
+        target_module: module,
+        access_level: level,
+        detail_level: "summary",
+      });
+      if (result.error) throw result.error;
       await load();
       notify("Sharing choices saved on the server.");
     });
@@ -373,6 +361,44 @@ export default function CloudCircles({
                   <Users size={16} />
                   <span className="grow">{m.name || "Circle member"}</span>
                   <small>{m.role}</small>
+                  {m.user_id !== user && (
+                    <>
+                      <select
+                        aria-label={`Nudge module for ${m.name || "member"}`}
+                        value={nudgeModules[m.user_id] ?? "gym"}
+                        onChange={(e) =>
+                          setNudgeModules({
+                            ...nudgeModules,
+                            [m.user_id]: e.target.value,
+                          })
+                        }
+                      >
+                        {modules
+                          .filter((m) => m !== "finance" && m !== "travel")
+                          .map((module) => (
+                            <option key={module}>{module}</option>
+                          ))}
+                      </select>
+                      <button
+                        className="text-button"
+                        onClick={() =>
+                          run(async () => {
+                            const result = await backend.rpc("send_nudge", {
+                              target_circle: selected,
+                              recipient: m.user_id,
+                              target_module: nudgeModules[m.user_id] ?? "gym",
+                            });
+                            if (result.error) throw result.error;
+                            notify(
+                              "Nudge saved. Quiet hours and one-per-day limits apply.",
+                            );
+                          })
+                        }
+                      >
+                        Gentle nudge
+                      </button>
+                    </>
+                  )}
                 </div>
               ))}
               <div className="section-title spaced">
@@ -393,6 +419,11 @@ export default function CloudCircles({
                         {a.module} · {a.summary.exercises ?? 0} exercises ·{" "}
                         {a.summary.date}
                       </p>
+                      <ActivityDiscussion
+                        backend={backend}
+                        activityId={a.id}
+                        user={user}
+                      />
                     </div>
                     <small>{new Date(a.created_at).toLocaleDateString()}</small>
                   </div>

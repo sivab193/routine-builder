@@ -87,7 +87,10 @@ test("event entry uses explicit timezone and preserves countdown on reload", asy
     .getByLabel("When (in the event timezone)")
     .fill("2027-08-10T09:00");
   await page.getByLabel("Event timezone", { exact: true }).fill("Asia/Kolkata");
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Save", exact: true })
+    .click();
   await expect(
     page.getByRole("heading", { name: "A future milestone", exact: true }),
   ).toBeVisible();

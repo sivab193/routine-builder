@@ -1,1 +1,13 @@
-{"name":"@routine/core","private":true,"version":"0.1.0","exports":"./src/index.ts","scripts":{"typecheck":"tsc --noEmit","test":"tsx --test src/*.test.ts"},"dependencies":{"zod":"^4.6.7"}}
+{
+  "name": "@routine/core",
+  "private": true,
+  "version": "0.1.0",
+  "exports": "./src/index.ts",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "tsx --test src/*.test.ts"
+  },
+  "dependencies": {
+    "zod": "^4.6.7"
+  }
+}

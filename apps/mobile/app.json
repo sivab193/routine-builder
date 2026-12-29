@@ -1,1 +1,41 @@
-{"expo":{"name":"Routine Builder","slug":"routine-builder","scheme":"routine-builder","version":"0.1.0","orientation":"portrait","userInterfaceStyle":"dark","plugins":["expo-router","expo-notifications"],"ios":{"bundleIdentifier":"dev.siv19.routine","supportsTablet":true},"android":{"package":"dev.siv19.routine","permissions":["POST_NOTIFICATIONS"]},"experiments":{"typedRoutes":true}}}
+{
+  "expo": {
+    "name": "Routine Builder",
+    "slug": "routine-builder",
+    "scheme": "routine-builder",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "dark",
+    "plugins": [
+      "expo-router",
+      "expo-notifications",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Choose a photo to attach to your own logs.",
+          "cameraPermission": false,
+          "microphonePermission": false
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Your location is captured once only when you tap Update location.",
+          "isAndroidBackgroundLocationEnabled": false,
+          "isIosBackgroundLocationEnabled": false
+        }
+      ]
+    ],
+    "ios": {
+      "bundleIdentifier": "dev.siv19.routine",
+      "supportsTablet": true
+    },
+    "android": {
+      "package": "dev.siv19.routine",
+      "permissions": ["POST_NOTIFICATIONS"]
+    },
+    "experiments": {
+      "typedRoutes": true
+    }
+  }
+}

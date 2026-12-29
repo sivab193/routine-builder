@@ -30,26 +30,29 @@ Use an Expo development build for Android/iOS. `apps/mobile/eas.json` includes a
 - Today checklist, daily progress, custom one-off blocks, weekly routines and rest days.
 - Editable routine blocks; historical snapshots remain unchanged by template edits.
 - Custom trackers with numeric, text and yes/no fields, daily goals and routine links. Presets for sleep, reading, mood and medication; no AI calls.
-- Workout logging with 897 searchable exercises, custom exercises, set completion, warm-ups, previous set values, history, volume, estimated 1RM, web rest timer and plate calculator.
-- Meal/macronutrient entry, daily targets, water logging, grocery lists and check-offs.
-- Wardrobe inventory, outfit selection and basic wear/laundry controls.
+- Workouts with 897 exercises, real/custom saved templates, previous sets, RPE/superset labels, progression, PR/history/volume charts, bodyweight, rest timer and plate calculator.
+- 8,157 offline USDA foods, portion scaling, recipes/meal plans, water, pantry cadence and scaled ingredients to groceries.
+- Wardrobe photos, dated outfits, idempotent wear logs and laundry thresholds.
 - Timezone-aware events, countdown/count-up, recurrence and ZeroHour JSON import.
-- USD/INR expense/income/savings entries, separate monthly totals and savings goals.
-- Trips, vehicles, manual drives, associated transport expense and explicit expiring location check-ins.
-- Optional configured-account features: email sign-in, private manual cloud backup with revision checks, circle invites, scoped summary grants, immediate revocation and workout-summary feed.
+- USD/INR entries, goals/contributions, recurring bills/paydays and category budgets.
+- Trips, vehicles, drives, fuel/efficiency, maintenance, itineraries and explicit expiring foreground check-ins.
+- Daily/weekly goals, XP/badges, tracker charts and CSV export.
+- Optional private per-record offline sync, durable outbox/conflicts, manual cloud backup, Google/Apple/email sign-in and hosted deletion.
+- Connected scoped grocery editing, circle grants/discussion/nudges, opt-in challenges, explicit location audiences and public countdown profiles/OG cards.
+- Local notification controls and deployable email/Expo push preparation/dispatch with quiet hours, dedupe and revocation checks.
 
 ## Connect Supabase
 
-1. Create a Supabase project and apply both SQL migrations in `supabase/migrations/` in filename order. Alternatively link the Supabase CLI and run `supabase db push`.
+1. Create a Supabase project and apply all eight SQL migrations in `supabase/migrations/` in filename order. Alternatively link the Supabase CLI and run `supabase db push`.
 2. Copy `apps/web/.env.example` to `apps/web/.env.local`; set the project URL and public anon key. For mobile use `apps/mobile/.env.example`.
-3. Configure Auth redirect URLs for your web origin and `routine-builder://`. Email sign-in is wired. Google/Apple provider setup and UI are future work.
+3. Configure Auth redirect URLs for your web origin and `routine-builder://`; enable the email/Google/Apple providers you want.
 4. Restart the app. Open your profile and request a sign-in link.
-5. Use Settings → Save to cloud / Restore from cloud. These are explicit snapshots, not background sync. Export local data before resolving a multi-device conflict.
-6. Circles → Connected circles supports server-backed creation, invite codes, joins, summary grants and publishing your latest workout summary. Local circle drafts are separate and never uploaded automatically.
+5. Settings has explicit snapshot backups and a separate opt-in Automatic record sync panel. Export before switching devices or resolving conflicts. Reset/import pauses sync first.
+6. Circles supports invites, summary grants, workout feeds, discussion, nudges and opt-in challenges. Groceries can share a selected list with item-level editing. Location and public countdown publishing require separate explicit choices.
 
 Enable `activity` in Supabase Realtime publication for live feed refresh; Refresh works without it. A module grant never exposes the complete workspace. Location recipients must be explicit, and expired check-ins are hidden by RLS.
 
-Never put a service-role key in a web or mobile environment. The app needs only the public anon key plus signed-in sessions.
+Browser/mobile clients use only public anon keys and signed-in sessions. Server-only hosted deletion and delivery routes use a service-role key; never expose it through a public environment variable. See [deployment and operations](docs/deployment.md) for scheduler/provider setup and retention limits.
 
 ## Checks
 
@@ -72,17 +75,17 @@ For the standalone production offline check, build the app, start it on port 300
 apps/web/               Next.js responsive web/PWA
 apps/mobile/            Expo Router native preview
 packages/core/          Pure routine, streak, timezone, tracker and validation rules
-packages/api-client/    Supabase client and conflict helper
+packages/api-client/    Supabase adapters, durable sync and delivery worker
 packages/ui/            Shared design tokens
 supabase/               SQL schema, RLS, circle RPCs and pgTAP tests
-data/exercises/         Licensed metadata snapshot, manifest, checksum and licence
+data/                   Licensed exercise/food snapshots and provenance manifests
 tests/                  Desktop and phone-browser user flows
 docs/                   Specification, architecture, status and remaining decisions
 ```
 
 ## Privacy and product boundaries
 
-No AI integration, background location polling, geofencing, bank connection, analytics or advertising is included. Location is requested once after an explicit Update location submission. Area precision is rounded on device before storing; label-only uses no GPS. Check-ins are private in this preview; the backend has explicit per-recipient audience rules.
+No AI integration, background location polling, geofencing, bank connection, analytics or advertising is included. Location is requested once after an explicit action. Area precision is rounded on device; label-only uses no GPS. Check-ins are private unless you explicitly select connected recipients, and access expires/revokes server-side.
 
 SplitLLM is reserved as an external linking seam. No expense-splitting functionality is built.
 

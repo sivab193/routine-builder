@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { planningSchema } from "./planning";
 const nonnegative = z.number().finite().nonnegative();
 const module = z.enum([
   "gym",
@@ -55,6 +56,7 @@ const set = z.object({
   rpe: z.number().min(0).max(10).optional(),
 });
 const workout = z.object({
+  templateId: id.optional(),
   id,
   name: text,
   date,
@@ -67,10 +69,13 @@ const workout = z.object({
       muscle: text,
       sets: z.array(set),
       note: text.optional(),
+      superset: z.string().optional(),
+      restSeconds: z.number().min(10).max(1800).optional(),
     }),
   ),
 });
 export const workspaceSchema = z.object({
+  planning: planningSchema,
   version: z.literal(1),
   profile: z.object({
     name: text.min(1),
@@ -118,6 +123,7 @@ export const workspaceSchema = z.object({
       protein: nonnegative,
       carbs: nonnegative,
       fat: nonnegative,
+      photo: z.string().optional(),
     }),
   ),
   water: z.record(z.string(), nonnegative),
@@ -144,6 +150,11 @@ export const workspaceSchema = z.object({
       category: text,
       color: text,
       wears: nonnegative,
+      photo: z.string().optional(),
+      season: z.string().optional(),
+      lastWorn: date.optional(),
+      cleanedAt: date.optional(),
+      laundryAfter: z.number().int().min(1).optional(),
       laundry: z.boolean(),
     }),
   ),
@@ -236,7 +247,7 @@ export const workspaceSchema = z.object({
       level: z.enum(["view", "nudge", "edit"]),
       detail: z.enum(["summary", "full"]),
       revoked: z.boolean().optional(),
-        scopeId:id.optional(),
+      scopeId: id.optional(),
     }),
   ),
   freezeBank: z.number().int().min(0).max(3),

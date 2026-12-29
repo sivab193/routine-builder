@@ -9,7 +9,11 @@
 - All personal modules private by default; Finance never suggested as a sharing preset.
 - Custom tracker schemas are a central product capability, not a future AI feature.
 - No AI service, live location tracking, bank sync or SplitLLM integration.
-- Local preview works without setup; explicit cloud backup is clearly separate from automatic sync.
+- Local use needs no setup; per-record sync and snapshot backups are separate. Local reset/import pauses sync before replacement.
+- Same-record conflicts require a choice; independent records and order metadata merge without dropping records.
+- USDA CC0 nutrition data works offline. User recipes remain separate; no unreviewed recipe/photo corpus.
+- Notifications use one preferred channel, quiet-hour deferral and immutable delivery IDs; uncertain pushes need review.
+- Public profiles/countdowns use explicit projections, never read access to private workspace records.
 - ZeroHour imports privately and leaves the original app intact until URL strategy is approved.
 
 ## Owner answers can come later

@@ -14,6 +14,11 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import CloudPanel from "../src/cloud-panel";
 import TrackersPanel from "../src/trackers-panel";
+import NativeModules from "../src/native-modules";
+import NativeFoodSearch from "../src/food-search";
+import NativeBackups from "../src/backups";
+import NativeRecordSync from "../src/record-sync-panel";
+import NativeReminders from "../src/reminders-panel";
 import * as Crypto from "expo-crypto";
 import {
   initialState,
@@ -30,9 +35,11 @@ import {
   type State,
 } from "@routine/core";
 import { colors } from "@routine/ui";
+import { pauseDeviceSync } from "@routine/api-client";
 const id = () => Crypto.randomUUID();
 export default function Mobile() {
   const canSave = useRef(true);
+  const writes = useRef<Promise<unknown>>(Promise.resolve());
   const [state, setState] = useState<State>(initialState),
     [ready, setReady] = useState(false),
     [tab, setTab] = useState("Today"),
@@ -41,6 +48,7 @@ export default function Mobile() {
     [protein, setProtein] = useState(""),
     [grocery, setGrocery] = useState(""),
     [custom, setCustom] = useState(""),
+    [exerciseSearch, setExerciseSearch] = useState(""),
     [clock, setClock] = useState(new Date());
   useEffect(() => {
     AsyncStorage.getItem("routine-builder:v1")
@@ -63,6 +71,17 @@ export default function Mobile() {
   }, []);
   const today = dayKey(clock, state.profile.timezone, state.profile.boundary);
   useEffect(() => {
+    if (!ready || !state.planning.followDeviceTimezone) return;
+    const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    if (timezone && timezone !== state.profile.timezone)
+      setState((s) => ({ ...s, profile: { ...s.profile, timezone } }));
+  }, [
+    ready,
+    clock,
+    state.planning.followDeviceTimezone,
+    state.profile.timezone,
+  ]);
+  useEffect(() => {
     if (!ready) return;
     setState((s) => {
       if (s.days[today]) return s;
@@ -78,13 +97,16 @@ export default function Mobile() {
   }, [ready, today]);
   useEffect(() => {
     if (ready && canSave.current)
-      AsyncStorage.setItem("routine-builder:v1", JSON.stringify(state)).catch(
-        () =>
+      writes.current = writes.current
+        .then(() =>
+          AsyncStorage.setItem("routine-builder:v1", JSON.stringify(state)),
+        )
+        .catch(() =>
           Alert.alert(
             "Could not save",
             "Please keep the app open and free some device storage.",
           ),
-      );
+        );
   }, [state, ready]);
   function update(fn: (s: State) => State) {
     setState((s) =>
@@ -286,32 +308,44 @@ export default function Mobile() {
                   ))}
                 </View>
                 <Text style={styles.section}>Add an exercise</Text>
-                {exercises.map((e) => (
-                  <Pressable
-                    key={e.name}
-                    style={styles.row}
-                    onPress={() =>
-                      update((s) => {
-                        s.activeWorkout!.exercises.push({
-                          id: id(),
-                          name: e.name,
-                          muscle: e.muscle,
-                          sets: Array.from({ length: 3 }, () => ({
+                <Input
+                  placeholder="Search exercises"
+                  value={exerciseSearch}
+                  onChangeText={setExerciseSearch}
+                />
+                {exercises
+                  .filter((e) =>
+                    (e.name + " " + e.muscle)
+                      .toLowerCase()
+                      .includes(exerciseSearch.toLowerCase()),
+                  )
+                  .slice(0, 40)
+                  .map((e) => (
+                    <Pressable
+                      key={e.name}
+                      style={styles.row}
+                      onPress={() =>
+                        update((s) => {
+                          s.activeWorkout!.exercises.push({
                             id: id(),
-                            weight: 0,
-                            reps: 8,
-                            done: false,
-                            warmup: false,
-                          })),
-                        });
-                        return s;
-                      })
-                    }
-                  >
-                    <Text style={styles.rowTitle}>{e.name}</Text>
-                    <Text style={styles.meta}>＋</Text>
-                  </Pressable>
-                ))}
+                            name: e.name,
+                            muscle: e.muscle,
+                            sets: Array.from({ length: 3 }, () => ({
+                              id: id(),
+                              weight: 0,
+                              reps: 8,
+                              done: false,
+                              warmup: false,
+                            })),
+                          });
+                          return s;
+                        })
+                      }
+                    >
+                      <Text style={styles.rowTitle}>{e.name}</Text>
+                      <Text style={styles.meta}>＋</Text>
+                    </Pressable>
+                  ))}
                 <Action
                   text="Finish workout"
                   onPress={() => {
@@ -353,6 +387,7 @@ export default function Mobile() {
         )}
         {tab === "Meals" && (
           <>
+            <NativeFoodSearch update={update} today={today} />
             <View style={styles.hero}>
               <Text style={styles.heroTitle}>
                 {total} / {state.profile.kcal} kcal
@@ -498,14 +533,15 @@ export default function Mobile() {
         )}
         {tab === "More" && (
           <>
-            <TrackersPanel state={state} today={today} update={update} />
-            <CloudPanel
+            <NativeModules state={state} update={update} today={today} />
+            <NativeBackups
               state={state}
               onRestore={(data) => {
                 canSave.current = true;
                 setState(data);
               }}
             />
+            <TrackersPanel state={state} today={today} update={update} />
             <Action
               text="Export local backup"
               onPress={async () => {
@@ -558,9 +594,9 @@ export default function Mobile() {
             <View style={styles.card}>
               <Text style={styles.section}>Private by default.</Text>
               <Text style={styles.subtitle}>
-                This native preview stores data on this device with
-                AsyncStorage. Cloud sync and the remaining module screens are
-                being connected. Use the web app for the full local workspace.
+                Your logs stay on this device until you enable private sync or
+                explicitly publish selected records. More includes configurable
+                modules, backups and notification controls.
               </Text>
               <Text style={styles.meta}>
                 No background location permissions. No AI dependency.
@@ -568,6 +604,32 @@ export default function Mobile() {
             </View>
           </>
         )}
+        <View style={{ display: tab === "More" ? "flex" : "none" }}>
+          <CloudPanel
+            state={state}
+            onRestore={(data) => {
+              void pauseDeviceSync()
+                .then(() => {
+                  canSave.current = true;
+                  setState(data);
+                })
+                .catch((e) => Alert.alert("Could not pause sync", e.message));
+            }}
+          />
+        </View>
+        <NativeRecordSync
+          state={state}
+          visible={tab === "More"}
+          onRestore={(data) => {
+            canSave.current = true;
+            setState(data);
+          }}
+        />
+        <NativeReminders
+          state={state}
+          update={update}
+          visible={tab === "More"}
+        />
         <Text style={styles.footer}>
           Just yours, by default. · Native preview
         </Text>

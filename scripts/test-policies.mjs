@@ -1,19 +1,24 @@
 import { PGlite } from "@electric-sql/pglite";
-import { readFile } from "node:fs/promises";
+import { readFile, readdir } from "node:fs/promises";
 import assert from "node:assert/strict";
 const db = new PGlite();
+process.on("uncaughtException", (error) => {
+  console.error("SQL policy test failed:", error.message);
+  if (error.query) console.error(String(error.query).slice(0, 500));
+  process.exit(1);
+});
 await db.exec(
   `create schema auth; create role authenticated; create role anon; create table auth.users(id uuid primary key,email text,raw_user_meta_data jsonb default '{}');create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;grant usage on schema auth to authenticated,anon;grant execute on function auth.uid() to authenticated,anon;`,
 );
-let sql = await readFile(
-  "supabase/migrations/202612290001_foundation.sql",
-  "utf8",
-);
-sql = sql.replace("create extension if not exists pgcrypto;", "");
-await db.exec(sql);
-await db.exec(
-  await readFile("supabase/migrations/202612290002_circles.sql", "utf8"),
-);
+for (const file of (await readdir("supabase/migrations"))
+  .filter((f) => f.endsWith(".sql"))
+  .sort())
+  await db.exec(
+    (await readFile("supabase/migrations/" + file, "utf8")).replace(
+      "create extension if not exists pgcrypto;",
+      "",
+    ),
+  );
 await db.exec(
   "grant usage on schema public to authenticated;grant select,insert,update,delete on all tables in schema public to authenticated;",
 );
@@ -168,5 +173,243 @@ try {
 }
 assert.ok(exhausted, "exhausted invite must reject");
 console.log("PASS invite usage limit enforced");
+async function denies(sql, label) {
+  let failed = false;
+  try {
+    await db.query(sql);
+  } catch {
+    failed = true;
+  }
+  assert.ok(failed, label);
+  console.log("PASS", label);
+}
+await asUser(owner);
+await db.query(`select public.initialize_sync($1,$2)`, [
+  owner,
+  { "settings/version": 1, "settings/profile": { name: "Owner" } },
+]);
+await yes(
+  `select count(*)::int from public.sync_records`,
+  2,
+  "sync bootstrap is atomic and owner readable",
+);
+const operation = "50000000-0000-0000-0000-000000000001";
+await yes(
+  `select public.apply_sync_operation('${owner}','${operation}','water/test',0,'250')->>'status'`,
+  "ok",
+  "record operation accepted",
+);
+await yes(
+  `select (public.apply_sync_operation('${owner}','${operation}','water/test',0,'250')->'row'->>'revision')::int`,
+  1,
+  "record retry returns original receipt",
+);
+await yes(
+  `select public.apply_sync_operation('${owner}','50000000-0000-0000-0000-000000000002','water/test',0,'500')->>'status'`,
+  "conflict",
+  "stale record revisions preserve remote value",
+);
+await asUser(friend);
+await yes(
+  "select count(*)::int from public.sync_records",
+  0,
+  "circle grants never expose private sync records",
+);
+await denies(
+  `select public.apply_sync_operation('${owner}','50000000-0000-0000-0000-000000000003','water/test',1,'0')`,
+  "account-switch writes are rejected on server",
+);
+await asUser(owner);
+const shared = (
+  await db.query(
+    `select public.share_grocery_list($1,'Weekly shared',$2) as id`,
+    [
+      circle,
+      [{ name: "Milk", quantity: "1 L", category: "Dairy", checked: false }],
+    ],
+  )
+).rows[0].id;
+const item = (
+  await db.query(`select id from public.shared_items where list_id=$1`, [
+    shared,
+  ])
+).rows[0].id;
+await asUser(friend);
+await yes(
+  `select count(*)::int from public.shared_items`,
+  1,
+  "scoped edit grant reads its shared grocery list",
+);
+await yes(
+  `select public.mutate_grocery('${friend}','${shared}','${item}','60000000-0000-0000-0000-000000000001','check',1,'{"checked":true}')->>'status'`,
+  "ok",
+  "collaborator can check one grocery item",
+);
+await yes(
+  `select checked_by::text from public.shared_items where id='${item}'`,
+  friend,
+  "check-offs record the real actor",
+);
+await yes(
+  `select public.mutate_grocery('${friend}','${shared}','${item}','60000000-0000-0000-0000-000000000002','check',1,'{"checked":false}')->>'status'`,
+  "conflict",
+  "shared-item stale writes are not silently overwritten",
+);
+await asUser(outsider);
+await yes(
+  `select count(*)::int from public.shared_items`,
+  0,
+  "outsider cannot enumerate shared grocery items",
+);
+await denies(
+  `select public.mutate_grocery('${outsider}','${shared}','${item}','60000000-0000-0000-0000-000000000003','check',2,'{"checked":false}')`,
+  "outsider cannot mutate groceries",
+);
+await asUser(owner);
+await db.query(
+  `update public.share_grants set level='view' where scope_id=$1`,
+  [shared],
+);
+await asUser(friend);
+await denies(
+  `select public.mutate_grocery('${friend}','${shared}','${item}','60000000-0000-0000-0000-000000000004','check',2,'{"checked":false}')`,
+  "view-only grocery grants cannot edit",
+);
+await asUser(owner);
+await db.query(
+  `update public.share_grants set revoked_at=now() where scope_id=$1`,
+  [shared],
+);
+await asUser(friend);
+await yes(
+  "select count(*)::int from public.shared_items",
+  0,
+  "revocation hides all scoped grocery history",
+);
+await asUser(owner);
+await db.query(`select public.set_share_grant($1,'gym','nudge','summary')`, [
+  circle,
+]);
+await db.exec(
+  `insert into public.notification_preferences(owner_id,timezone,quiet_start,quiet_end,preferences) values('${owner}','UTC',(now()::time-interval '1 hour')::time,(now()::time+interval '1 hour')::time,'{"circle":true,"channels":["email"]}') on conflict(owner_id) do update set preferences=excluded.preferences`,
+);
+await asUser(friend);
+const nudge = (
+  await db.query(`select public.send_nudge($1,$2,'gym') as id`, [circle, owner])
+).rows[0].id;
+await yes(
+  `select scheduled_for>now() from public.nudges where id='${nudge}'`,
+  true,
+  "quiet hours defer social nudges",
+);
+await denies(
+  `select public.send_nudge('${circle}','${owner}','gym')`,
+  "one daily nudge per actor, recipient and module enforced",
+);
+await asUser(owner);
+await yes(
+  `select count(*)::int from public.reminder_jobs where payload->>'kind'='circle'`,
+  1,
+  "allowed nudge queues one configured delivery",
+);
+await denies(
+  "select * from public.claim_reminders(30)",
+  "clients cannot claim or dispatch notification jobs",
+);
+await db.exec("reset role;");
+await yes(
+  `select public.can_deliver_job(id) from public.reminder_jobs where payload->>'kind'='circle'`,
+  true,
+  "queued nudge rechecks current permission",
+);
+await asUser(owner);
+await db.query(`select public.set_share_grant($1,'gym','private','summary')`, [
+  circle,
+]);
+await db.exec("reset role;");
+await yes(
+  `select public.can_deliver_job(id) from public.reminder_jobs where payload->>'kind'='circle'`,
+  false,
+  "revocation also cancels permission for pending delivery",
+);
+await asUser(owner);
+await db.exec(
+  `select public.share_checkin('30000000-0000-0000-0000-000000000001',array['${friend}']::uuid[])`,
+);
+await asUser(friend);
+await yes(
+  "select count(*)::int from public.checkins",
+  1,
+  "explicit check-in recipient can read unexpired update",
+);
+await asUser(owner);
+await db.exec(
+  `select public.share_checkin('30000000-0000-0000-0000-000000000001',array[]::uuid[])`,
+);
+await asUser(friend);
+await yes(
+  "select count(*)::int from public.checkins",
+  0,
+  "replacing the check-in audience revokes previous recipients",
+);
+await asUser(owner);
+await denies(
+  `select public.share_checkin('30000000-0000-0000-0000-000000000001',array['${outsider}']::uuid[])`,
+  "check-in sharing rejects people outside connected circles",
+);
+await db.query(`select public.set_username('routine-test-owner')`);
+await db.query(
+  `select public.publish_countdown('birthday','Birthday','2027-01-01T12:00Z','UTC','yearly','Birthday')`,
+);
+await db.exec("reset role;set role anon;");
+await yes(
+  `select public.public_profile('routine-test-owner')->>'username'`,
+  "routine-test-owner",
+  "anonymous profile RPC exposes an explicitly created profile",
+);
+await yes(
+  `select jsonb_array_length(public.public_profile('routine-test-owner')->'events')`,
+  1,
+  "public profile contains only published event copies",
+);
+await denies(
+  `select count(*)::int from public.sync_records`,
+  "anonymous callers cannot read sync records",
+);
+await asUser(owner);
+await db.exec(`delete from public.public_countdowns`);
+await db.exec("reset role;set role anon;");
+await yes(
+  `select jsonb_array_length(public.public_profile('routine-test-owner')->'events')`,
+  0,
+  "unpublishing removes countdown immediately",
+);
+await asUser(owner);
+await db.query(
+  `insert into public.challenges(id,circle_id,creator_id,title,module,target,starts_on,ends_on) values('70000000-0000-0000-0000-000000000001',$1,$2,'Train together','gym',10,'2026-12-01','2027-01-31')`,
+  [circle, owner],
+);
+await asUser(friend);
+await db.exec(
+  `insert into public.challenge_members(challenge_id,user_id) values('70000000-0000-0000-0000-000000000001','${friend}')`,
+);
+await db.exec(
+  `select public.update_challenge('70000000-0000-0000-0000-000000000001',3)`,
+);
+await yes(
+  `select progress::int from public.challenge_members where user_id='${friend}'`,
+  3,
+  "explicit challenge participation shares bounded progress",
+);
+await denies(
+  `select public.update_challenge('70000000-0000-0000-0000-000000000001',30)`,
+  "challenge progress cannot exceed target",
+);
+await asUser(outsider);
+await yes(
+  "select count(*)::int from public.challenge_members",
+  0,
+  "challenge leaderboards remain within their circle",
+);
 await db.close();
 console.log("All database policy checks passed.");

@@ -10,3 +10,4 @@ test-results/
 .turbo/
 apps/mobile/.expo/
 supabase/.temp/
+data/raw/

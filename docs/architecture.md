@@ -14,7 +14,7 @@ Routine Builder is a deterministic personal assistant. A user must be able to de
 
 - `packages/core` has no React, browser storage, Supabase or AI dependency. Shared types, validation and pure rules live here. Exercise metadata is a vendored local import.
 - `packages/api-client` constructs clients for browser storage or an injected native AsyncStorage adapter. Credentials come from app environments.
-- Web and mobile own device persistence and user interaction. Data is stored locally before any manual cloud operation.
+- Web and mobile own persistence and interaction. Data is local before optional cloud operations; native writes are serialized.
 - `workspaces` is an owner-only backup, never a shareable catch-all. `module_records` carries scoped structured records; `activity` carries server-produced summaries.
 - Circle membership alone grants no module access. Share grants bind owner, circle, module, access level, detail and optional scope. A dedicated definer predicate resolves grants without leaking the grant table or creating RLS recursion.
 - Location uses a separate explicit recipient table. Module grants cannot reveal location history. Label-only rows reject stored coordinates. Recipients can read only unexpired rows.
@@ -23,9 +23,11 @@ Routine Builder is a deterministic personal assistant. A user must be able to de
 
 Routine edits affect future generated days. A day copies its block definitions on first open. Manual completion is retained. A completed day remains in history even after timezone changes. Workouts and logs refer to the chosen local routine date.
 
-Cloud backup is explicit compare-and-swap with a server revision. A stale writer receives `SYNC_CONFLICT` and keeps local data. It is not a record sync engine. Cross-tab changes pause persistence instead of silently overwriting. Failed import/validation preserves the source document for recovery export.
+Manual backup remains explicit compare-and-swap. Optional `RecordSync` flattens validated workspaces into stable per-record keys, persists an outbox before upload, and uses server revision CAS, tombstones and immutable retry IDs. Independent records merge; same-record conflicts retain both versions for a choice. Ordering conflicts union IDs. JSON comparison canonicalizes keys for JSONB. Local replacement pauses sync first. One browser tab holds a sync leadership lock; cross-tab changes pause persistence. Failed validation preserves source data for recovery.
 
-The next sync iteration should use a durable operation outbox with tombstones, stable per-record IDs, server revisions, idempotency keys and per-item grocery mutations. Never upload the entire workspace to a circle to simplify sync.
+Scoped grocery sharing copies only a selected list into dedicated tables. Per-item mutations verify current edit permission, record the actor, compare revisions and persist retry receipts. Browser outboxes/conflicts are durable and account-specific. Never upload a whole workspace to a circle.
+
+Shared pure rules plan notifications. A service-only worker claims delivery jobs and rechecks quiet hours, preferences and social revocation. Public profiles read a sanitized anonymous RPC over explicit countdown copies. Sync, circle grants, check-in audiences and public publishing remain separate boundaries.
 
 ## Privacy invariants
 

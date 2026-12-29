@@ -1,4 +1,6 @@
 import { useState, useEffect } from "react";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import * as WebBrowser from "expo-web-browser";
 import {
   View,
   Text,
@@ -143,6 +145,14 @@ export default function CloudPanel({
             text="Sign out"
             onPress={() =>
               run(async () => {
+                const token = await AsyncStorage.getItem("routine-push-token");
+                if (token) {
+                  await backend!
+                    .from("push_devices")
+                    .delete()
+                    .eq("expo_token", token);
+                  await AsyncStorage.removeItem("routine-push-token");
+                }
                 await backend!.auth.signOut();
               })
             }
@@ -178,6 +188,45 @@ export default function CloudPanel({
               })
             }
           />
+          {(["google", "apple"] as const).map((provider) => (
+            <Button
+              key={provider}
+              text={"Continue with " + provider}
+              disabled={busy}
+              onPress={() =>
+                run(async () => {
+                  const redirect = "routine-builder://";
+                  const result = await backend!.auth.signInWithOAuth({
+                    provider,
+                    options: {
+                      redirectTo: redirect,
+                      skipBrowserRedirect: true,
+                    },
+                  });
+                  if (result.error) throw result.error;
+                  const response = await WebBrowser.openAuthSessionAsync(
+                    result.data.url,
+                    redirect,
+                  );
+                  if (response.type === "success") {
+                    const fragment = response.url.split("#")[1];
+                    if (fragment) {
+                      const params = new URLSearchParams(fragment);
+                      const access_token = params.get("access_token"),
+                        refresh_token = params.get("refresh_token");
+                      if (access_token && refresh_token) {
+                        const saved = await backend!.auth.setSession({
+                          access_token,
+                          refresh_token,
+                        });
+                        if (saved.error) throw saved.error;
+                      }
+                    }
+                  }
+                })
+              }
+            />
+          ))}
         </>
       )}
     </View>

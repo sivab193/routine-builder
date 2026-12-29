@@ -10,7 +10,10 @@ test("logs meals and water, and keeps them across reload", async ({ page }) => {
   await page.getByLabel("What’s on your plate?").fill("Dal and rice");
   await page.getByLabel("Calories (kcal)", { exact: true }).fill("420");
   await page.getByLabel("Protein (g)", { exact: true }).fill("22");
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Save", exact: true })
+    .click();
   await page.reload();
   await expect(page.locator(".nutrition-top")).toContainText("420");
   await page
@@ -29,7 +32,10 @@ test("custom tracker preset logs typed data and creates a future routine block",
   await page.getByRole("button", { name: "Log an entry" }).click();
   await page.getByLabel("Hours slept (hrs)").fill("7.5");
   await page.getByLabel("How I feel").fill("Rested");
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Save", exact: true })
+    .click();
   await expect(page.locator(".tracker-history")).toContainText("7.5");
   await page.reload();
   await page.getByRole("button", { name: "My trackers", exact: true }).click();
@@ -67,7 +73,10 @@ test("grocery checkoffs persist and currencies stay separate", async ({
   await page.getByRole("button", { name: "Groceries", exact: true }).click();
   await page.getByRole("button", { name: "Add item", exact: true }).click();
   await page.getByLabel("What do you need?").fill("Milk");
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Save", exact: true })
+    .click();
   await page.getByRole("button", { name: "Check Milk" }).click();
   await expect(page.getByText("Milk", { exact: true })).toHaveClass(/strike/);
   await page.getByRole("button", { name: "Finance", exact: true }).click();
@@ -75,7 +84,10 @@ test("grocery checkoffs persist and currencies stay separate", async ({
   await page.getByLabel("A little note").fill("Groceries");
   await page.getByLabel("Amount", { exact: true }).fill("500");
   await page.getByLabel("Currency", { exact: true }).selectOption("INR");
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Save", exact: true })
+    .click();
   await expect(page.getByText("500 INR", { exact: true })).toBeVisible();
 });
 test("navigation stays within the viewport and location is never polled", async ({

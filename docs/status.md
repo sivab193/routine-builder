@@ -1,61 +1,49 @@
 # Build status
 
-Updated 2026-12-29. This records implementation, not promises of deployed services.
+Updated 2026-12-29. Implementation record, not a claim of deployed services.
 
-## Implemented and locally exercised
+## Implemented
 
 | Area | Current behavior |
 | --- | --- |
-| Web | Responsive dark-first workspace, Today, routine editor, module screens, settings, PWA manifest and cached shell |
-| Customization | User-defined trackers; numeric/text/yes-no fields; edit fields; presets; daily goals; optional routine links; local entry history |
-| Routine engine | Local-day boundaries, DST, rest days, required/optional blocks, manual check-off, automatic module completion, historical snapshots, one-off blocks |
-| Streaks | Consecutive active-day count, earned capped freezes, missed-day settlement, bounded monthly repair, weekly review |
-| Gym | Metadata catalogue, search, custom exercise, set logging, warm-up flag, web rest timer, history, volume, estimated 1RM, plate calculator, unit conversion |
-| Meals | Manual macros, meal types, daily targets, water |
-| Groceries | Multiple local lists, quantities/categories, check-offs, checkout and linked expense entry |
-| Wardrobe | Inventory metadata, simple outfit selection, wear counter, laundry flag |
-| Events | Countdown/up, explicit IANA timezone entry, yearly/monthly/weekly recurrence, stored reminder offsets, explicit ZeroHour JSON import |
-| Finance | Manual expenses/income/savings, USD/INR separation, monthly totals, goals and contributions |
-| Travel | Trips, vehicles, manual drive logs, transport cost bridge, one-shot precise/rounded/label-only check-ins and expiry |
-| Supabase | Migrations, owner-only snapshots, revision-checked backup RPC, circle invites/join/leave, grants, safe feed summaries, explicit location audiences |
-| Configured cloud UI | Email link sign-in, manual save/restore with conflict checks, connected circles, summary grants, workout-summary publication |
-| Native | Today checklist, gym logging, meals/water, groceries, custom tracker entry/creation, custom routine blocks, email deep-link sign-in and manual backup |
-| Trust features | Validated JSON backup/import, local deletion, failed-load preservation, cross-tab overwrite pause, native text-backup sharing, attribution |
+| Foundation | Responsive Next.js PWA, Expo native app, offline persistence, validated backups, shared deterministic rules; no AI dependency |
+| Customization | User-defined number/text/yes-no tracker schemas, presets, daily goals, routine links, history; web charts and spreadsheet-safe CSV |
+| Routine | Timezone/DST boundaries, rest days, required/optional blocks, snapshots, one-off tasks, automatic completion, daily/weekly modes, freezes/repair, XP and badges |
+| Gym | 897 exercises; real Push/Pull/Leg prescriptions, custom saved templates, previous values, RPE/superset labels, PR/history/volume charts, progression, bodyweight, configurable web rest timer |
+| Meals | 8,157 licensed USDA foods with portion scaling, manual macros/water, user recipes, dated plans, idempotent logging and scaled ingredients to groceries; web meal photos |
+| Groceries | Local lists, checkout expense bridge, pantry cadence/restock; web connected shared lists with scoped editing, durable offline mutations and conflict choices |
+| Wardrobe | Photos, dated outfits, idempotent wear history, laundry thresholds and cleaning |
+| Finance | Separate USD/INR totals, expenses/income/savings, goals/contributions, anchored recurring bills/paydays and budgets |
+| Travel | Trips, vehicles, drives/expense bridge, fuel/efficiency, maintenance, timezone-aware itinerary/countdown bridge; explicit one-shot foreground check-ins |
+| Private sync | Optional per-record durable outbox, revisions/tombstones, retry receipts, separate grocery/tracker entries, conflict choices and sync log; web/native; local replacement pauses sync |
+| Circles | Invites/join/leave, atomic grants, safe summaries, web comments/reactions/nudges, scoped groceries, opt-in challenges and explicit expiring check-in audiences |
+| Publishing | Explicit username and individual countdown copies, public profile pages and OG cards; private events are never implicitly published |
+| Notifications | Per-type preferences; web in-session alerts, Expo local scheduling/push registration, server preparation/claim/dispatch, quiet hours, dedupe, retry safety, receipts and revocation recheck |
+| Accounts | Email/Google/Apple sign-in adapters, owner-only backups, authenticated hosted account deletion endpoint |
+
+Native includes Today, gym logging, foods/water, groceries, trackers, routines, templates, recipes/plans/pantry, wardrobe/photos, events, finance/goals/budgets/recurring entries, trips/vehicles/fuel/maintenance/itinerary, basic circles, review/preferences, file backups, private sync/conflicts and notification controls. Web remains the more complete collaboration/editor interface.
 
 ## Verification
 
-Latest local result: 23 shared-rule tests, 24 SQL behavior assertions and 24 browser cases passed. All five workspace typechecks passed. The production web build and Android Hermes export succeeded. A separate production-browser check passed an offline reload with retained water logging and navigation.
+- 46 domain/API tests: offline retries, independent merges, same-record conflicts, safe local reset, delivery revocation, food scaling and CSV safety.
+- 54 SQL assertions execute all eight migrations in PGlite: RLS, scoped access, revocation, CAS/idempotence, account-switch rejection, nudge caps, check-in audience replacement, public projections and challenge privacy.
+- 36 desktop/phone-browser cases: persistence, customization, screen widths, templates/RPE, recipe groceries, wear idempotence, recurring dates, food search and protected endpoints.
+- All five workspace typechecks, production web build and Android Hermes export. Production offline reload is checked separately.
+- Generated native configuration inspected: no background location/service permissions or iOS location background mode.
+- These do not replace physical-phone, hosted two-account, real email/push receipt or store-release tests. No paid services were provisioned.
 
-- Pure shared rules tested with Node's test runner: dates, DST, snapshots, rest days, freezes, repair, permission predicates, currencies, tracker goals, validation, unit conversion and migration.
-- PGlite executes production SQL migrations and checks real RLS behavior, including summary/full separation, feed filtering, revocation, private snapshots, stale revision rejection and check-in expiry.
-- Playwright exercises logging and persistence, customization, routine history, all screen widths, workouts, finance and event timezones on desktop and Pixel-sized browser viewports.
-- Next.js production build and Expo Android JavaScript/Hermes export are validated separately from typechecking.
-- No physical-phone, two-account hosted Supabase, real email-delivery, APNs/FCM or store-release acceptance test has run.
+## Remaining implementation and acceptance work
 
-## Still needed before this matches the full specification
+1. Native collaboration parity: shared grocery UI, permission matrix, audiences, challenges/discussion/nudges and public publishing. Server rules/web interfaces exist.
+2. Native editor polish: editable workout prescriptions/RPE/supersets, rest notifications, meal photos, tracker schema editing/charts/CSV and richer routine edits.
+3. OS home-screen widgets and module/pair-specific streak views. Weekly mode and overall XP/badges exist.
+4. Web background push via VAPID/service worker. Browser alerts currently require the app open; Expo push/email need configured providers.
+5. Authorized ZeroHour Firestore migration and old-domain redirects. Private JSON import and new public countdown pages exist; original service/data are unchanged.
+6. Licence-reviewed Indian-food/recipe corpus ingestion. USDA and user recipes work; no INDB corpus is claimed.
+7. Richer tracker field types, schema evolution and tracker-specific sharing.
+8. Photo object storage, quotas and retention/cleanup automation. Current resized inline photos consume device/backup capacity.
+9. Full extraction of the original web shell, accessibility/device acceptance and signed store releases.
 
-These are actual remaining features, not all credential blockers:
+## Hosted configuration
 
-1. Full native parity for wardrobe, finance, events, travel, circles, rich routine editing and notification controls.
-2. Background-safe per-record offline sync, item-level conflict merge and a sync-log screen. Current cloud backup is explicit full-workspace compare-and-swap.
-3. Real-time shared grocery editing; scopes are modeled, but collaborator edits are intentionally not enabled by a broad SQL UPDATE policy.
-4. Production notification scheduling/dispatch, quiet-hours enforcement at delivery, dedupe/retries, mobile push tokens, web VAPID and email provider. Stored reminder offsets are not deliveries.
-5. Workout templates with actual saved exercise prescriptions, supersets, RPE UI, PR boards/graphs, progression, bodyweight logging and customizable rest times. Existing Push/Pull/Leg labels start empty sessions.
-6. Meal plans/recipes/photo uploads, licensed USDA/Indian-food ingestion, pantry staples and recurring restock logic.
-7. Wardrobe photos, tomorrow outfit planning, idempotent wear logs and richer laundry rules.
-8. Fixed/recurring finance entries and budgets; fuel/maintenance logs and itinerary item editing.
-9. ZeroHour authenticated Firestore migration, profile URLs/redirects, public countdown pages and OG cards. Existing ZeroHour data/site remain unchanged.
-10. Per-type notification settings, Google/Apple sign-in UI, hosted account deletion, storage retention policy and production operational checks.
-11. Weekly-goal streak mode, module/pair streaks, XP, badges UI, challenges/reactions/nudges and widgets.
-12. Complete modular extraction of the initial web workspace component as module workflows grow.
-
-## Credentials/configuration needed later
-
-- Supabase project URL/public key, selected project for migration, provider configuration and callback origins.
-- Product domain and hosting connection.
-- Email sender/provider, push credentials and notification delivery choices.
-- Expo/EAS account, signing credentials, Android package/store account and physical-device testing.
-- Authorized ZeroHour data export or Firebase access, and the URL/domain strategy.
-- First testers and which modules they want enabled.
-
-No paid resources or production services were provisioned.
+Supabase project/migrations; Auth providers/callbacks; hosting origin; server-only service-role key/cron secret; verified email sender and/or EAS credentials; scheduled preparation/dispatch; physical devices and tester accounts. See [deployment](deployment.md). No production secrets or personal logs belong in Git.

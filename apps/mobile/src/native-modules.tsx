@@ -36,17 +36,19 @@ export default function NativeModules({
   update,
   today,
   initialScreen,
+  initialRequest,
 }: {
   state: State;
   update: Update;
   today: string;
   initialScreen?: string;
+  initialRequest?: number;
 }) {
   const [screen, setScreen] = useState(""),
     [outfitDate, setOutfitDate] = useState(shiftDate(today, 1));
   useEffect(() => {
     if (initialScreen) setScreen(initialScreen);
-  }, [initialScreen]);
+  }, [initialScreen, initialRequest]);
   const number = (v: Record<string, string>, k: string) => Number(v[k] || 0);
   const currencies = ["USD", "INR"];
   const stats = personalStats(state, today);

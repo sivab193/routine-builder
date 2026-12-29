@@ -41,6 +41,11 @@ export default function AccountDelete() {
                   style: "destructive",
                   onPress: () => {
                     void (async () => {
+                      const current = await backend!.auth.getSession();
+                      if (current.data.session?.user.id !== session.user.id)
+                        throw Error(
+                          "Account changed. Confirm deletion again for the current account.",
+                        );
                       await pauseDeviceSync();
                       const result = await fetch(url, {
                         method: "DELETE",

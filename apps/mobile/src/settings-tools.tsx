@@ -2,6 +2,7 @@ import { View, Text } from "react-native";
 import {
   modules,
   uid,
+  generateDay,
   convertWorkoutUnits,
   type State,
   type Module,
@@ -63,8 +64,9 @@ export default function SettingsTools({
         ]}
         onSave={(v) =>
           update((s) => {
-            const day = s.days[today];
-            if (!day) throw Error("Open Today first.");
+            const day =
+              s.days[today] ??
+              (s.days[today] = generateDay(today, s.blocks, s.restDays));
             day.blocks.push({
               id: uid(),
               title: v.title,

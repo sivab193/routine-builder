@@ -36,7 +36,7 @@ for (const name of ["RoutineToday", "RoutineCountdown"])
 const android = config.plugins.find(
   (p) => Array.isArray(p) && p[0] === "react-native-android-widget",
 )[1];
-assert(android.widgets.every((w) => w.widgetCategory === "not_keyguard"));
+assert(android.widgets.every((w) => w.widgetCategory.split('|').includes('home_screen')&&w.widgetCategory.split('|').includes('not_keyguard')));
 const ios = config.plugins.find(
   (p) => Array.isArray(p) && p[0] === "expo-widgets",
 )[1];

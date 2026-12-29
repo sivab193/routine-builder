@@ -188,6 +188,11 @@ try {
       .toBe(true);
   }
   expect(errors).toEqual([]);
+  const templatesBefore=(await workspace()).blocks.length;
+  await form('Just for today').getByLabel('One-off title').fill('One-time desk tidy');
+  await save('Just for today');
+  await expect.poll(async()=>Object.values((await workspace()).days).some(d=>d.blocks.some(b=>b.title==='One-time desk tidy'))).toBe(true);
+  expect((await workspace()).blocks.length).toBe(templatesBefore);
   console.log(
     "PASS native module navigation has no runtime exceptions or phone-width overflow",
   );

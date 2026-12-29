@@ -57,7 +57,7 @@
               "targetCellWidth": 3,
               "targetCellHeight": 2,
               "resizeMode": "horizontal|vertical",
-              "widgetCategory": "not_keyguard",
+              "widgetCategory": "home_screen|not_keyguard",
               "updatePeriodMillis": 1800000
             },
             {
@@ -68,7 +68,7 @@
               "targetCellWidth": 3,
               "targetCellHeight": 2,
               "resizeMode": "horizontal|vertical",
-              "widgetCategory": "not_keyguard",
+              "widgetCategory": "home_screen|not_keyguard",
               "updatePeriodMillis": 1800000
             }
           ]

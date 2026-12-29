@@ -27,6 +27,8 @@ jobs:
         env:
           NODE_ENV: development
         run: ./gradlew :app:assembleDebug -PreactNativeArchitectures=x86_64 --max-workers=2 --no-daemon
+      - name: Verify compiled widget category flags
+        run: node scripts/test-widget-apk.mjs apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk
       - uses: actions/upload-artifact@v4
         with:
           name: routine-builder-emulator-debug

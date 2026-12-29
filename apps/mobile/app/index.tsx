@@ -27,6 +27,7 @@ import WorkoutTools from "../src/workout-tools";
 import { MealPhotos } from "../src/editors";
 import { useLocalSearchParams } from "expo-router";
 import * as Notifications from "expo-notifications";
+import * as Linking from "expo-linking";
 import * as Crypto from "expo-crypto";
 import {
   initialState,
@@ -49,7 +50,9 @@ const id = () => Crypto.randomUUID();
 export default function Mobile() {
   const params = useLocalSearchParams<{ screen?: string }>();
   const [moreSection, setMoreSection] = useState("");
+  const [moreRequest, setMoreRequest] = useState(0);
   function openScreen(screen: string) {
+    setMoreRequest((n) => n + 1);
     const tabs: Record<string, string> = {
       today: "Today",
       gym: "Gym",
@@ -75,6 +78,15 @@ export default function Mobile() {
   useEffect(() => {
     if (params.screen) openScreen(params.screen);
   }, [params.screen]);
+  useEffect(() => {
+    const sub = Linking.addEventListener("url", ({ url }) => {
+      try {
+        const screen = new URL(url).searchParams.get("screen");
+        if (screen) openScreen(screen);
+      } catch {}
+    });
+    return () => sub.remove();
+  }, []);
   useEffect(() => {
     const open = (response: Notifications.NotificationResponse) => {
       const deepLink = response.notification.request.content.data?.deepLink;
@@ -151,7 +163,7 @@ export default function Mobile() {
         },
       };
     });
-  }, [ready, today]);
+  }, [ready, today, !!state.days[today]]);
   useEffect(() => {
     if (ready && canSave.current)
       writes.current = writes.current
@@ -173,7 +185,8 @@ export default function Mobile() {
       ),
     );
   }
-  const day = state.days[today] ?? generateDay(today, state.blocks);
+  const day =
+    state.days[today] ?? generateDay(today, state.blocks, state.restDays);
   const total = state.meals
     .filter((m) => m.date === today)
     .reduce((n, m) => n + m.kcal, 0);
@@ -606,6 +619,7 @@ export default function Mobile() {
               update={update}
               today={today}
               initialScreen={moreSection}
+              initialRequest={moreRequest}
             />
             <AccountDelete />
             <NativeBackups

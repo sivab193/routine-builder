@@ -4,7 +4,7 @@ A little structure. A lot of room to be you.
 
 A dark-first, private-by-default personal routine workspace. Workouts, meals, groceries, clothes, events, money and travel live around one daily rhythm. Custom trackers let you add your own fields and goals without changing code or relying on AI.
 
-**Status: working local-first preview, not a production launch.** Web has the broadest feature coverage. Native Android/iOS source shares the same domain rules and supports a smaller set of flows. Cloud features require your own Supabase project. See [build status](docs/status.md) for exact coverage and remaining work.
+**Status: working local-first preview, not a production launch.** Web and native share domain rules, offline logs and optional cloud features. Native now includes collaboration controls, richer editors and opt-in home-screen widgets. See [native setup](docs/native.md) and [build status](docs/status.md) for exact coverage and acceptance limits.
 
 ![Today on desktop](docs/screenshots/today-desktop.png)
 
@@ -43,7 +43,7 @@ Use an Expo development build for Android/iOS. `apps/mobile/eas.json` includes a
 
 ## Connect Supabase
 
-1. Create a Supabase project and apply all eight SQL migrations in `supabase/migrations/` in filename order. Alternatively link the Supabase CLI and run `supabase db push`.
+1. Create a Supabase project and apply all nine SQL migrations in `supabase/migrations/` in filename order. Alternatively link the Supabase CLI and run `supabase db push`.
 2. Copy `apps/web/.env.example` to `apps/web/.env.local`; set the project URL and public anon key. For mobile use `apps/mobile/.env.example`.
 3. Configure Auth redirect URLs for your web origin and `routine-builder://`; enable the email/Google/Apple providers you want.
 4. Restart the app. Open your profile and request a sign-in link.
@@ -63,6 +63,10 @@ pnpm test:policies
 pnpm test:e2e
 pnpm build
 pnpm --filter @routine/mobile exec expo export --platform android
+pnpm --filter @routine/mobile exec expo export --platform ios
+pnpm test:native-config
+pnpm --filter @routine/mobile exec expo export --platform web --output-dir dist/web
+pnpm test:native
 ```
 
 Browser tests require `pnpm exec playwright install chromium`. SQL policy tests execute the actual migrations in PGlite with mocked Supabase `auth.uid()` and roles. They complement, rather than replace, a deployed two-account Supabase acceptance test.

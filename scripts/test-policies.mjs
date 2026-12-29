@@ -411,5 +411,33 @@ await yes(
   0,
   "challenge leaderboards remain within their circle",
 );
+await asUser(outsider);
+await db.exec("select public.unpublish_profile()");
+await db.exec("reset role;set role anon;");
+await yes(
+  `select public.public_profile('routine-test-owner')->>'username'`,
+  "routine-test-owner",
+  "another account cannot remove the owner public profile",
+);
+await asUser(owner);
+await db.exec(
+  `select public.publish_countdown('public-again','Public copy','2027-01-01T12:00Z','UTC','none','Personal')`,
+);
+await db.exec("select public.unpublish_profile()");
+await yes(
+  "select count(*)::int from public.public_countdowns",
+  0,
+  "removing a profile removes its published copies",
+);
+await db.exec("reset role;set role anon;");
+await yes(
+  `select public.public_profile('routine-test-owner') is null`,
+  true,
+  "removed public profiles are unavailable anonymously",
+);
+await denies(
+  "select public.unpublish_profile()",
+  "anonymous users cannot execute profile removal",
+);
 await db.close();
 console.log("All database policy checks passed.");

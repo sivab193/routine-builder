@@ -1,6 +1,7 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 export * from "./record-sync";
 export * from "./device-sync";
+export * from './grocery-sync';
 export * from "./notification-worker";
 export function recordTransport(
   client: SupabaseClient,

@@ -19,6 +19,14 @@ import NativeFoodSearch from "../src/food-search";
 import NativeBackups from "../src/backups";
 import NativeRecordSync from "../src/record-sync-panel";
 import NativeReminders from "../src/reminders-panel";
+import WidgetsPanel from "../src/widgets-panel";
+import SharedGroceries from "../src/shared-groceries";
+import AccountDelete from "../src/account-delete";
+import RestTimer, { startRest, cancelRest } from "../src/rest-timer";
+import WorkoutTools from "../src/workout-tools";
+import { MealPhotos } from "../src/editors";
+import { useLocalSearchParams } from "expo-router";
+import * as Notifications from "expo-notifications";
 import * as Crypto from "expo-crypto";
 import {
   initialState,
@@ -29,6 +37,7 @@ import {
   awardCompletion,
   progress,
   streak,
+  weeklyStreak,
   settleMissedDays,
   exercises,
   workoutVolume,
@@ -38,6 +47,54 @@ import { colors } from "@routine/ui";
 import { pauseDeviceSync } from "@routine/api-client";
 const id = () => Crypto.randomUUID();
 export default function Mobile() {
+  const params = useLocalSearchParams<{ screen?: string }>();
+  const [moreSection, setMoreSection] = useState("");
+  function openScreen(screen: string) {
+    const tabs: Record<string, string> = {
+      today: "Today",
+      gym: "Gym",
+      meals: "Meals",
+      groceries: "Groceries",
+    };
+    if (tabs[screen]) setTab(tabs[screen]);
+    else {
+      const sections: Record<string, string> = {
+        events: "Events",
+        travel: "Travel",
+        finance: "Finance",
+        wardrobe: "Wardrobe",
+        circles: "Circles",
+        routines: "Routines",
+        review: "Review",
+        settings: "Settings",
+      };
+      setMoreSection(sections[screen] ?? "");
+      setTab("More");
+    }
+  }
+  useEffect(() => {
+    if (params.screen) openScreen(params.screen);
+  }, [params.screen]);
+  useEffect(() => {
+    const open = (response: Notifications.NotificationResponse) => {
+      const deepLink = response.notification.request.content.data?.deepLink;
+      if (typeof deepLink === "string")
+        try {
+          openScreen(
+            new URL(deepLink, "https://routine.local").searchParams.get(
+              "screen",
+            ) ?? "today",
+          );
+        } catch {}
+    };
+    const sub = Notifications.addNotificationResponseReceivedListener(open);
+    void Notifications.getLastNotificationResponseAsync()
+      .then((r) => {
+        if (r) open(r);
+      })
+      .catch(() => {});
+    return () => sub.remove();
+  }, []);
   const canSave = useRef(true);
   const writes = useRef<Promise<unknown>>(Promise.resolve());
   const [state, setState] = useState<State>(initialState),
@@ -170,8 +227,11 @@ export default function Mobile() {
                   : `${day.blocks.filter((b) => b.status === "done").length} little wins. Your next one is right here.`}
               </Text>
               <Text style={styles.streak}>
-                {streak(state.days, today)} day streak · {state.freezeBank}{" "}
-                freezes saved
+                {state.planning.streakMode === "weekly"
+                  ? weeklyStreak(state.days, today, state.planning.weeklyGoal)
+                  : streak(state.days, today)}{" "}
+                {state.planning.streakMode === "weekly" ? "week" : "day"} streak
+                · {state.freezeBank} freezes saved
               </Text>
             </View>
             <Text style={styles.section}>Your daily rhythm</Text>
@@ -275,13 +335,18 @@ export default function Mobile() {
                           />
                           <Pressable
                             accessibilityLabel="Complete set"
-                            onPress={() =>
+                            onPress={() => {
                               update((s) => {
                                 s.activeWorkout!.exercises[ei].sets[si].done =
                                   !set.done;
                                 return s;
-                              })
-                            }
+                              });
+                              if (!set.done)
+                                void startRest(
+                                  e.restSeconds ?? state.planning.restSeconds,
+                                  state,
+                                ).catch(() => {});
+                            }}
                           >
                             <Text style={styles.check}>
                               {set.done ? "✓" : "○"}
@@ -307,6 +372,7 @@ export default function Mobile() {
                     </View>
                   ))}
                 </View>
+                <WorkoutTools state={state} update={update} />
                 <Text style={styles.section}>Add an exercise</Text>
                 <Input
                   placeholder="Search exercises"
@@ -369,6 +435,7 @@ export default function Mobile() {
                       ],
                       activeWorkout: undefined,
                     }));
+                    void cancelRest().catch(() => {});
                     Alert.alert("Workout saved", "That effort adds up.");
                   }}
                 />
@@ -388,6 +455,7 @@ export default function Mobile() {
         {tab === "Meals" && (
           <>
             <NativeFoodSearch update={update} today={today} />
+            <MealPhotos state={state} update={update} today={today} />
             <View style={styles.hero}>
               <Text style={styles.heroTitle}>
                 {total} / {state.profile.kcal} kcal
@@ -533,7 +601,13 @@ export default function Mobile() {
         )}
         {tab === "More" && (
           <>
-            <NativeModules state={state} update={update} today={today} />
+            <NativeModules
+              state={state}
+              update={update}
+              today={today}
+              initialScreen={moreSection}
+            />
+            <AccountDelete />
             <NativeBackups
               state={state}
               onRestore={(data) => {
@@ -630,6 +704,13 @@ export default function Mobile() {
           update={update}
           visible={tab === "More"}
         />
+        <RestTimer state={state} update={update} visible={tab === "Gym"} />
+        <WidgetsPanel
+          state={state}
+          visible={tab === "More"}
+          ready={ready && canSave.current}
+        />
+        <SharedGroceries state={state} visible={tab === "Groceries"} />
         <Text style={styles.footer}>
           Just yours, by default. · Native preview
         </Text>

@@ -10,6 +10,8 @@
     "mobile": "pnpm --filter @routine/mobile start",
     "test:policies": "node scripts/test-policies.mjs",
     "test:e2e": "playwright test",
+    "test:native": "node scripts/test-native.mjs",
+    "test:native-config": "node scripts/test-native-config.mjs",
     "format": "prettier --write apps packages scripts tests playwright.config.ts turbo.json"
   },
   "devDependencies": {

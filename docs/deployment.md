@@ -2,7 +2,7 @@
 
 Local use needs no account or provider. Hosted features require deliberate configuration.
 
-1. Apply all eight SQL files in `supabase/migrations/` in filename order. Deploy to staging first; also run real two-account tests.
+1. Apply all nine SQL files in `supabase/migrations/` in filename order. Deploy to staging first; also run real two-account tests.
 2. Set the public URL/anon key from web/mobile `.env.example`. Enable email, Google and Apple as wanted; allow the actual web origin and `routine-builder://` callback. Provider secrets stay in Supabase Auth.
 3. Set `NEXT_PUBLIC_APP_URL` to the deployed origin. Profiles are `/<username>`, OG cards `/api/og/<username>`. Publishing copies only selected events; editing a private source does not automatically republish it.
 4. Configure only on the web server: `SUPABASE_SERVICE_ROLE_KEY`, `REMINDER_CRON_SECRET`, `RESEND_API_KEY`, `REMINDER_FROM_EMAIL`, optional `EXPO_ACCESS_TOKEN`. Never prefix server credentials with `NEXT_PUBLIC_` or `EXPO_PUBLIC_`.

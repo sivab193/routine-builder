@@ -31,6 +31,8 @@ Shared pure rules plan notifications. A service-only worker claims delivery jobs
 
 ## Privacy invariants
 
+Native widget adapters consume only an opt-in, redacted projection of the private workspace. Device-only preferences select title visibility and one countdown. Android headless callbacks read this projection, never the full workspace, and cannot mutate personal logs. iOS shares only timeline props via its App Group. Expiry and refresh controls live outside the network/sync engines. Native shared grocery queues use an account-specific durable blob, immutable operation IDs and server item revisions; failed cache loads preserve their source.
+
 1. New circle means no grants.
 2. Summary permission cannot read raw food, workout or transaction payloads.
 3. Revoking a grant hides historical feed activity immediately on the next server query.

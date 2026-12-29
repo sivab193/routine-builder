@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { View, Text, Image, TextInput, Pressable, Alert } from "react-native";
 import * as Crypto from "expo-crypto";
 import {
@@ -23,23 +23,30 @@ import {
   type Module,
 } from "@routine/core";
 import { NativeForm, NativeButton, native, type Field } from "./forms";
-import { backend } from "./cloud";
 import PhotoButton from "./photo-button";
 import ForegroundCheckin from "./location-checkin";
 import { NativeSavings, NativeVehiclePlans } from "./extended-planners";
+import { RoutineEditor, TrainingEditor, ModuleStreaks } from "./editors";
+import CloudHub from "./cloud-hub";
+import SettingsTools from "./settings-tools";
 const id = () => Crypto.randomUUID();
 type Update = (fn: (s: State) => State) => void;
 export default function NativeModules({
   state,
   update,
   today,
+  initialScreen,
 }: {
   state: State;
   update: Update;
   today: string;
+  initialScreen?: string;
 }) {
   const [screen, setScreen] = useState(""),
     [outfitDate, setOutfitDate] = useState(shiftDate(today, 1));
+  useEffect(() => {
+    if (initialScreen) setScreen(initialScreen);
+  }, [initialScreen]);
   const number = (v: Record<string, string>, k: string) => Number(v[k] || 0);
   const currencies = ["USD", "INR"];
   const stats = personalStats(state, today);
@@ -68,6 +75,7 @@ export default function NativeModules({
       </View>
       {screen === "Routines" && (
         <>
+          <RoutineEditor state={state} update={update} today={today} />
           <NativeForm
             title="Add a repeating routine block"
             fields={[
@@ -167,6 +175,7 @@ export default function NativeModules({
       )}
       {screen === "Training plans" && (
         <>
+          <TrainingEditor state={state} update={update} today={today} />
           {[...starterTemplates, ...state.planning.templates].map((t) => (
             <View style={native.card} key={t.id}>
               <Text style={native.heading}>{t.name}</Text>
@@ -931,6 +940,7 @@ export default function NativeModules({
       )}
       {screen === "Review" && (
         <View style={native.card}>
+          <ModuleStreaks state={state} update={update} today={today} />
           <Text style={native.heading}>Your week</Text>
           <Text style={native.text}>
             {stats.week.completed} / {stats.week.goal} complete days ·{" "}
@@ -945,173 +955,99 @@ export default function NativeModules({
         </View>
       )}
       {screen === "Settings" && (
-        <NativeForm
-          title="Your preferences"
-          fields={[
-            { key: "name", label: "Your name", value: state.profile.name },
-            {
-              key: "zone",
-              label: "Routine timezone",
-              value: state.profile.timezone,
-            },
-            {
-              key: "followZone",
-              label: "Follow device timezone",
-              options: ["Yes", "No"],
-              value: state.planning.followDeviceTimezone ? "Yes" : "No",
-            },
-            {
-              key: "boundary",
-              label: "Day boundary hour",
-              type: "number",
-              value: String(state.profile.boundary),
-            },
-            {
-              key: "kcal",
-              label: "Calorie target",
-              type: "number",
-              value: String(state.profile.kcal),
-            },
-            {
-              key: "protein",
-              label: "Protein target",
-              type: "number",
-              value: String(state.profile.protein),
-            },
-            {
-              key: "water",
-              label: "Water target ml",
-              type: "number",
-              value: String(state.profile.water),
-            },
-            {
-              key: "mode",
-              label: "Streak mode",
-              options: ["daily", "weekly"],
-              value: state.planning.streakMode,
-            },
-            {
-              key: "goal",
-              label: "Weekly day goal",
-              type: "number",
-              value: String(state.planning.weeklyGoal),
-            },
-            {
-              key: "quietStart",
-              label: "Quiet hours begin",
-              type: "time",
-              value: state.profile.quietStart,
-            },
-            {
-              key: "quietEnd",
-              label: "Quiet hours end",
-              type: "time",
-              value: state.profile.quietEnd,
-            },
-          ]}
-          onSave={(v) => {
-            const next = parseWorkspace({
-              ...state,
-              profile: {
-                ...state.profile,
-                name: v.name,
-                timezone: v.zone,
-                boundary: number(v, "boundary"),
-                kcal: number(v, "kcal"),
-                protein: number(v, "protein"),
-                water: number(v, "water"),
-                quietStart: v.quietStart,
-                quietEnd: v.quietEnd,
+        <>
+          <SettingsTools state={state} update={update} today={today} />
+          <NativeForm
+            title="Your preferences"
+            fields={[
+              { key: "name", label: "Your name", value: state.profile.name },
+              {
+                key: "zone",
+                label: "Routine timezone",
+                value: state.profile.timezone,
               },
-              planning: {
-                ...state.planning,
-                streakMode: v.mode,
-                weeklyGoal: number(v, "goal"),
-                followDeviceTimezone: v.followZone === "Yes",
+              {
+                key: "followZone",
+                label: "Follow device timezone",
+                options: ["Yes", "No"],
+                value: state.planning.followDeviceTimezone ? "Yes" : "No",
               },
-            });
-            update(() => next);
-          }}
-        />
-      )}
-      {screen === "Circles" && <NativeCircles />}
-    </View>
-  );
-}
-function NativeCircles() {
-  const [circles, setCircles] = useState<{ id: string; name: string }[]>([]),
-    [feed, setFeed] = useState<
-      { id: string; summary: { title?: string }; module: string }[]
-    >([]);
-  async function refresh() {
-    if (!backend)
-      return Alert.alert(
-        "Connect your account",
-        "Configure Supabase and sign in first.",
-      );
-    const r = await backend.from("circles").select("id,name");
-    if (r.error) throw r.error;
-    setCircles(r.data);
-  }
-  return (
-    <View>
-      <NativeButton
-        text="Load my circles"
-        onPress={() =>
-          void refresh().catch((e) => Alert.alert("Could not load", e.message))
-        }
-      />
-      <NativeForm
-        title="Create a private circle"
-        fields={[{ key: "name", label: "Circle name" }]}
-        onSave={async (v) => {
-          if (!backend) throw Error("Configure Supabase first.");
-          const {
-            data: { user },
-          } = await backend.auth.getUser();
-          if (!user) throw Error("Sign in first.");
-          const r = await backend
-            .from("circles")
-            .insert({ owner_id: user.id, name: v.name });
-          if (r.error) throw r.error;
-          await refresh();
-        }}
-      />
-      <NativeForm
-        title="Join by invitation"
-        fields={[{ key: "code", label: "Invite code" }]}
-        onSave={async (v) => {
-          if (!backend) throw Error("Configure Supabase first.");
-          const r = await backend.rpc("join_circle", { invite: v.code });
-          if (r.error) throw r.error;
-          await refresh();
-        }}
-      />
-      {circles.map((c) => (
-        <View style={native.card} key={c.id}>
-          <Text style={native.heading}>{c.name}</Text>
-          <Text style={native.muted}>
-            Membership grants nothing by default.
-          </Text>
-          <NativeButton
-            text="View granted activity"
-            onPress={async () => {
-              const r = await backend!
-                .from("activity")
-                .select("id,module,summary")
-                .eq("circle_id", c.id)
-                .order("created_at", { ascending: false });
-              if (r.error) Alert.alert("Could not load", r.error.message);
-              else setFeed(r.data);
+              {
+                key: "boundary",
+                label: "Day boundary hour",
+                type: "number",
+                value: String(state.profile.boundary),
+              },
+              {
+                key: "kcal",
+                label: "Calorie target",
+                type: "number",
+                value: String(state.profile.kcal),
+              },
+              {
+                key: "protein",
+                label: "Protein target",
+                type: "number",
+                value: String(state.profile.protein),
+              },
+              {
+                key: "water",
+                label: "Water target ml",
+                type: "number",
+                value: String(state.profile.water),
+              },
+              {
+                key: "mode",
+                label: "Streak mode",
+                options: ["daily", "weekly"],
+                value: state.planning.streakMode,
+              },
+              {
+                key: "goal",
+                label: "Weekly day goal",
+                type: "number",
+                value: String(state.planning.weeklyGoal),
+              },
+              {
+                key: "quietStart",
+                label: "Quiet hours begin",
+                type: "time",
+                value: state.profile.quietStart,
+              },
+              {
+                key: "quietEnd",
+                label: "Quiet hours end",
+                type: "time",
+                value: state.profile.quietEnd,
+              },
+            ]}
+            onSave={(v) => {
+              const next = parseWorkspace({
+                ...state,
+                profile: {
+                  ...state.profile,
+                  name: v.name,
+                  timezone: v.zone,
+                  boundary: number(v, "boundary"),
+                  kcal: number(v, "kcal"),
+                  protein: number(v, "protein"),
+                  water: number(v, "water"),
+                  quietStart: v.quietStart,
+                  quietEnd: v.quietEnd,
+                },
+                planning: {
+                  ...state.planning,
+                  streakMode: v.mode,
+                  weeklyGoal: number(v, "goal"),
+                  followDeviceTimezone: v.followZone === "Yes",
+                },
+              });
+              update(() => next);
             }}
           />
-        </View>
-      ))}
-      {feed.map((a) => (
-        <Text key={a.id} style={native.text}>
-          {a.summary.title} · {a.module}
-        </Text>
-      ))}
+        </>
+      )}
+      {screen === "Circles" && <CloudHub state={state} today={today} />}
     </View>
   );
 }

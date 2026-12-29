@@ -21,22 +21,23 @@ Updated 2026-12-29. Implementation record, not a claim of deployed services.
 | Notifications | Per-type preferences; web in-session alerts, Expo local scheduling/push registration, server preparation/claim/dispatch, quiet hours, dedupe, retry safety, receipts and revocation recheck |
 | Accounts | Email/Google/Apple sign-in adapters, owner-only backups, authenticated hosted account deletion endpoint |
 
-Native includes Today, gym logging, foods/water, groceries, trackers, routines, templates, recipes/plans/pantry, wardrobe/photos, events, finance/goals/budgets/recurring entries, trips/vehicles/fuel/maintenance/itinerary, basic circles, review/preferences, file backups, private sync/conflicts and notification controls. Web remains the more complete collaboration/editor interface.
+Native includes Today, gym logging, foods/water, local/shared groceries, tracker schema/history/CSV tools, future routine edits, prescriptions/RPE/supersets, persistent rest alerts, recipes/plans/pantry, meal/wardrobe photos, events, finance, travel, circle grants/invites/discussion/nudges, challenges, explicit location audiences, public publishing/unpublishing, module/pair streaks, preferences/unit conversion, file backups, private sync/conflicts and notification controls. Home-screen widgets provide opt-in Today/streak and a selected countdown on Android/iOS. See [native](native.md) for build and device limits.
 
 ## Verification
 
-- 46 domain/API tests: offline retries, independent merges, same-record conflicts, safe local reset, delivery revocation, food scaling and CSV safety.
-- 54 SQL assertions execute all eight migrations in PGlite: RLS, scoped access, revocation, CAS/idempotence, account-switch rejection, nudge caps, check-in audience replacement, public projections and challenge privacy.
+- 52 domain/API tests: offline retries, independent merges, same-record conflicts, safe local reset, delivery revocation, widget privacy/expiry, native editing/streak rules, corrupted-cache preservation, food scaling and CSV safety.
+- 58 SQL assertions execute all nine migrations in PGlite: RLS, scoped access, revocation, CAS/idempotence, account-switch rejection, nudge caps, check-in audience replacement, public projections, complete profile removal and challenge privacy.
 - 36 desktop/phone-browser cases: persistence, customization, screen widths, templates/RPE, recipe groceries, wear idempotence, recurring dates, food search and protected endpoints.
-- All five workspace typechecks, production web build and Android Hermes export. Production offline reload is checked separately.
+- Five native component smoke workflows render actual native components via React Native Web; native hosting/permissions remain separate tests.
+- Workspace typechecks, production web build and Android/iOS Hermes exports are checked. Production offline reload is checked separately. Native Android/iOS compilation is covered by dedicated CI workflows; inspect their run results before claiming a native build passed.
 - Generated native configuration inspected: no background location/service permissions or iOS location background mode.
 - These do not replace physical-phone, hosted two-account, real email/push receipt or store-release tests. No paid services were provisioned.
 
 ## Remaining implementation and acceptance work
 
-1. Native collaboration parity: shared grocery UI, permission matrix, audiences, challenges/discussion/nudges and public publishing. Server rules/web interfaces exist.
-2. Native editor polish: editable workout prescriptions/RPE/supersets, rest notifications, meal photos, tracker schema editing/charts/CSV and richer routine edits.
-3. OS home-screen widgets and module/pair-specific streak views. Weekly mode and overall XP/badges exist.
+1. Physical Android/iOS acceptance for home-screen widget hosting/refresh, photo/document pickers, CSV sharing, permissions and native notification presentation; configure signing/App Groups for real devices.
+2. Hosted two-account native collaboration testing, real notification delivery/receipt monitoring and store-release accessibility/polish. The native interfaces and server policies are implemented.
+3. ARM production releases and iOS provisioning/store submission; simulator/debug artifacts are not production releases.
 4. Web background push via VAPID/service worker. Browser alerts currently require the app open; Expo push/email need configured providers.
 5. Authorized ZeroHour Firestore migration and old-domain redirects. Private JSON import and new public countdown pages exist; original service/data are unchanged.
 6. Licence-reviewed Indian-food/recipe corpus ingestion. USDA and user recipes work; no INDB corpus is claimed.

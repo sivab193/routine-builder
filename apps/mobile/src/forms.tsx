@@ -31,10 +31,11 @@ export function NativeForm({
       fields.map((f) => [f.key, f.value ?? f.options?.[0] ?? ""]),
     ),
   );
-  const [error, setError] = useState("");
+  const [error, setError] = useState(""),
+    [busy, setBusy] = useState(false);
   return (
-    <View style={native.card}>
-      <Text style={native.heading}>{title}</Text>
+    <View style={native.card} testID={'form-'+title}>
+      <Text style={native.heading} accessibilityRole="header">{title}</Text>
       {fields.map((f) => (
         <View key={f.key} style={{ marginTop: 14 }}>
           <Text style={native.label}>{f.label}</Text>
@@ -70,8 +71,11 @@ export function NativeForm({
       ))}
       <NativeButton
         primary
-        text={submit}
+        disabled={busy}
+        text={busy ? "Saving…" : submit}
         onPress={async () => {
+          if (busy) return;
+          setBusy(true);
           try {
             for (const f of fields) {
               const v = values[f.key]?.trim();
@@ -82,14 +86,28 @@ export function NativeForm({
                 (!Number.isFinite(Number(v)) || Number(v) < 0)
               )
                 throw Error("Use a non-negative number for " + f.label + ".");
-              if (v && f.type === "date" && !/^\d{4}-\d{2}-\d{2}$/.test(v))
+              if (
+                v &&
+                f.type === "date" &&
+                (!/^\d{4}-\d{2}-\d{2}$/.test(v) ||
+                  !Number.isFinite(Date.parse(v + "T12:00Z")) ||
+                  new Date(v + "T12:00Z").toISOString().slice(0, 10) !== v)
+              )
                 throw Error("Use YYYY-MM-DD for " + f.label + ".");
+              if (
+                v &&
+                f.type === "time" &&
+                !/^([01]\d|2[0-3]):[0-5]\d$/.test(v)
+              )
+                throw Error("Use HH:MM for " + f.label + ".");
             }
             await onSave(values);
             setError("");
             Alert.alert("Saved", "A little more clarity.");
           } catch (e) {
             setError((e as Error).message);
+          } finally {
+            setBusy(false);
           }
         }}
       />
@@ -105,14 +123,18 @@ export function NativeButton({
   text,
   onPress,
   primary = false,
+  disabled = false,
 }: {
   text: string;
   onPress: () => void;
   primary?: boolean;
+  disabled?: boolean;
 }) {
   return (
     <Pressable
       accessibilityRole="button"
+      disabled={disabled}
+      accessibilityState={{ disabled }}
       style={[native.button, primary && { backgroundColor: "#c4ed91" }]}
       onPress={onPress}
     >

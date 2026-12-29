@@ -14,6 +14,9 @@
 - USDA CC0 nutrition data works offline. User recipes remain separate; no unreviewed recipe/photo corpus.
 - Notifications use one preferred channel, quiet-hour deferral and immutable delivery IDs; uncertain pushes need review.
 - Public profiles/countdowns use explicit projections, never read access to private workspace records.
+- Native widgets are opt-in device projections with separate title visibility, explicit countdown selection and expiry. No direct background writes to logs from widget taps.
+- SDK 55 uses its matching iOS widget module plus a separate Android adapter; native runtime guards retain Expo Go compatibility for local logging.
+- Native file/schema edits preserve field IDs and reject destructive type/unit reinterpretation of existing history.
 - ZeroHour imports privately and leaves the original app intact until URL strategy is approved.
 
 ## Owner answers can come later

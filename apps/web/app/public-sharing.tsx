@@ -133,6 +133,25 @@ export default function PublicSharing({
           </button>
         </div>
       ))}
+      <button
+        className="text-button"
+        onClick={() =>
+          void run(async () => {
+            if (!backend) throw Error("Sign in first.");
+            if (
+              !confirm(
+                "Remove your public profile and all published countdown copies? Private events stay intact.",
+              )
+            )
+              return;
+            const r = await backend.rpc("unpublish_profile");
+            if (r.error) throw r.error;
+            await refresh();
+          })
+        }
+      >
+        Remove public profile and all copies
+      </button>
       {error && (
         <p role="alert" className="form-error">
           {error}

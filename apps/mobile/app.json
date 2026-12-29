@@ -24,6 +24,55 @@
           "isAndroidBackgroundLocationEnabled": false,
           "isIosBackgroundLocationEnabled": false
         }
+      ],
+      [
+        "expo-widgets",
+        {
+          "groupIdentifier": "group.dev.siv19.routine",
+          "widgets": [
+            {
+              "name": "RoutineToday",
+              "displayName": "Today & streak",
+              "description": "Your routine progress at a glance",
+              "supportedFamilies": ["systemSmall", "systemMedium"]
+            },
+            {
+              "name": "RoutineCountdown",
+              "displayName": "Next moment",
+              "description": "A countdown you choose",
+              "supportedFamilies": ["systemSmall", "systemMedium"]
+            }
+          ]
+        }
+      ],
+      [
+        "react-native-android-widget",
+        {
+          "widgets": [
+            {
+              "name": "RoutineToday",
+              "label": "Today & streak",
+              "minWidth": "180dp",
+              "minHeight": "110dp",
+              "targetCellWidth": 3,
+              "targetCellHeight": 2,
+              "resizeMode": "horizontal|vertical",
+              "widgetCategory": "not_keyguard",
+              "updatePeriodMillis": 1800000
+            },
+            {
+              "name": "RoutineCountdown",
+              "label": "Next moment",
+              "minWidth": "180dp",
+              "minHeight": "110dp",
+              "targetCellWidth": 3,
+              "targetCellHeight": 2,
+              "resizeMode": "horizontal|vertical",
+              "widgetCategory": "not_keyguard",
+              "updatePeriodMillis": 1800000
+            }
+          ]
+        }
       ]
     ],
     "ios": {

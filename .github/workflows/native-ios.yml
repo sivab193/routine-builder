@@ -1,0 +1,28 @@
+name: iOS simulator build
+on:
+  push:
+    paths: ['apps/mobile/**', 'packages/**', 'pnpm-lock.yaml', '.github/workflows/native-ios.yml']
+  pull_request:
+    paths: ['apps/mobile/**', 'packages/**', 'pnpm-lock.yaml', '.github/workflows/native-ios.yml']
+jobs:
+  simulator:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: xcodebuild -version
+      - run: pnpm --filter @routine/mobile exec expo prebuild --no-install --platform ios
+      - run: pod install --project-directory=apps/mobile/ios
+      - name: Compile app and widget extension without signing
+        run: >-
+          xcodebuild -workspace apps/mobile/ios/RoutineBuilder.xcworkspace
+          -scheme RoutineBuilder -configuration Debug -sdk iphonesimulator
+          -destination 'generic/platform=iOS Simulator'
+          -derivedDataPath apps/mobile/dist/ios-build
+          CODE_SIGNING_ALLOWED=NO build

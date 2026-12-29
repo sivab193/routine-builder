@@ -19,4 +19,9 @@ jobs:
       - run: pnpm build
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm test:e2e
+      - run: pnpm --filter @routine/mobile exec expo export --platform web --output-dir dist/web
+      - run: pnpm test:native
+      - run: pnpm --filter @routine/mobile exec expo prebuild --no-install --platform all
+      - run: pnpm test:native-config -- --generated
       - run: pnpm --filter @routine/mobile exec expo export --platform android
+      - run: pnpm --filter @routine/mobile exec expo export --platform ios

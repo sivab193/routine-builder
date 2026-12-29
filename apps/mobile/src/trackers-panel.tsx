@@ -8,7 +8,13 @@ import {
   Alert,
 } from "react-native";
 import * as Crypto from "expo-crypto";
-import { trackerProgress, type State, type Tracker } from "@routine/core";
+import {
+  trackerProgress,
+  trackerEntryValues,
+  type State,
+  type Tracker,
+} from "@routine/core";
+import { TrackerEditor } from "./editors";
 type Update = (fn: (s: State) => State) => void;
 export default function TrackersPanel({
   state,
@@ -29,6 +35,8 @@ export default function TrackersPanel({
   const tracker = state.trackers.find((t) => t.id === active);
   function create() {
     if (!name.trim() || !field.trim()) return;
+    if (!Number.isFinite(Number(goal)) || Number(goal) < 0)
+      return Alert.alert("Check your goal", "Use a non-negative number.");
     const id = Crypto.randomUUID();
     const entry: Tracker = {
       id,
@@ -48,6 +56,7 @@ export default function TrackersPanel({
       <Text style={styles.note}>
         Sleep, mood, medication, books, chores. Keep track without AI.
       </Text>
+      <TrackerEditor state={state} update={update} today={today} />
       {state.trackers.map((t) => (
         <View style={styles.card} key={t.id}>
           <Text style={styles.title}>{t.name}</Text>
@@ -97,6 +106,15 @@ export default function TrackersPanel({
               <Button
                 text="Save entry"
                 onPress={() => {
+                  let validated: Record<string, string>;
+                  try {
+                    validated = trackerEntryValues(t, values);
+                  } catch (e) {
+                    return Alert.alert(
+                      "Check your entry",
+                      (e as Error).message,
+                    );
+                  }
                   if (!t.fields.every((f) => values[f.id]?.trim()))
                     return Alert.alert(
                       "One small thing",
@@ -108,7 +126,7 @@ export default function TrackersPanel({
                       .entries.unshift({
                         id: Crypto.randomUUID(),
                         date: today,
-                        values,
+                        values: validated,
                       });
                     return s;
                   });

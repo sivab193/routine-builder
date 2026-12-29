@@ -1,0 +1,25 @@
+# Decisions and later questions
+
+## Defaults used
+
+- Working name: Routine Builder; interface wordmark: routine.
+- Supabase backend, pnpm/Turborepo monorepo, Next.js web and Expo native.
+- Dark-first sage design with module accents and no external image dependency.
+- 4 AM routine-day boundary, configurable timezone and kg/lb units.
+- All personal modules private by default; Finance never suggested as a sharing preset.
+- Custom tracker schemas are a central product capability, not a future AI feature.
+- No AI service, live location tracking, bank sync or SplitLLM integration.
+- Local preview works without setup; explicit cloud backup is clearly separate from automatic sync.
+- ZeroHour imports privately and leaves the original app intact until URL strategy is approved.
+
+## Owner answers can come later
+
+1. Confirm Supabase and provide a project connection when ready.
+2. Confirm beta domain, branding and deployment destination.
+3. Choose the first three daily workflows to deepen after trying the preview.
+4. Decide whether weekly goals should be the default instead of daily streaks.
+5. Choose email/push providers, quiet-hour defaults and first circle testers.
+6. Confirm how ZeroHour public URLs should behave during migration.
+7. Confirm Android-first EAS/store setup.
+
+Keep future requests in `backlog.md` and update `status.md` after implementation and verification.

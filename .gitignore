@@ -1,0 +1,12 @@
+node_modules/
+.next/
+.expo/
+dist/
+.env*
+!.env.example
+*.tsbuildinfo
+playwright-report/
+test-results/
+.turbo/
+apps/mobile/.expo/
+supabase/.temp/

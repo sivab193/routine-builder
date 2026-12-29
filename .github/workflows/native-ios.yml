@@ -18,7 +18,8 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: xcodebuild -version
       - run: pnpm --filter @routine/mobile exec expo prebuild --no-install --platform ios
-      - run: pod install --project-directory=apps/mobile/ios
+      - run: pod install
+        working-directory: apps/mobile/ios
       - name: Compile app and widget extension without signing
         run: >-
           xcodebuild -workspace apps/mobile/ios/RoutineBuilder.xcworkspace
